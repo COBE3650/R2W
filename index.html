@@ -599,7 +599,7 @@ function quadrants(mx, sx, my, sy, r) {
    y_i = f(t_i) + z_i·β + ε_i, f piecewise-linear with knots every `step` days,
    smoothness penalty on second differences, λ chosen by generalized cross-validation. */
 function hatBasis(t, knots) { const K = knots.length, b = new Array(K).fill(0); if (t <= knots[0]) { b[0] = 1; return b; } if (t >= knots[K - 1]) { b[K - 1] = 1; return b; } let k = 0; while (knots[k + 1] < t) k++; const w = (t - knots[k]) / (knots[k + 1] - knots[k]); b[k] = 1 - w; b[k + 1] = w; return b; }
-function psplineFit(X, y, K, lambda, w0, iters = 12, prior = null, force = null) {
+function psplineFit(X, y, K, lambda, w0, iters = 12, prior = null, force = null, base = null) {
   const n = y.length, p = X[0].length; let w = w0 ? w0.slice() : new Array(n).fill(1), beta = null, s = null;
   for (let it = 0; it < iters; it++) {
     const M = Array.from({ length: p }, () => new Array(p).fill(0)), r = new Array(p).fill(0);
@@ -611,7 +611,7 @@ function psplineFit(X, y, K, lambda, w0, iters = 12, prior = null, force = null)
     beta = solve(M, r); if (!beta) return null;
     const res = y.map((yi, i) => yi - X[i].reduce((s, x, a) => s + x * beta[a], 0));
     s = Math.max(robustSd(res) || 0.01, 0.003);
-    const nw = res.map((e, i) => force && force[i] ? 1 : Math.min(1, 1.345 * s / Math.max(Math.abs(e), 1e-9)));
+    const nw = res.map((e, i) => (force && force[i] ? 1 : (base ? base[i] : 1) * Math.min(1, 1.345 * s / Math.max(Math.abs(e), 1e-9))));
     const delta = nw.reduce((m, v, i) => Math.max(m, Math.abs(v - w[i])), 0); w = nw;
     if (it === iters - 1 || delta < 1e-4) {
       return { beta, w, s, res, M, XtWX };
@@ -625,7 +625,7 @@ function gcvScore(fit, n, p) { // GCV = n·Σw e² / (n − tr(H))²
 }
 
 /* --- Aerobic fitness model ---
-   For each steady outdoor run with average HR:
+   For each steady run with average HR (indoor runs: half weight and a learned pace offset):
      y = ln(speed) + γ·ln(mass/mass_ref) − ln((HR − HR_rest)/(HR_ref − HR_rest))
    y is the log speed you'd hold at the reference HR at reference body mass
    (HR reserve ∝ oxygen uptake; energy cost per km ∝ body mass).
@@ -637,46 +637,52 @@ function fitFitness(A, S, opt = {}) {
   const gamma = opt.gamma ?? S.model.gamma, hr0 = A.hrRest, href = S.profile.refHR, hmax = A.hrMax;
   const mref = isNum(A.trendFill && A.trendFill[A.N - 1]) ? A.trendFill[A.N - 1] : S.profile.weight;
   const all = A.workouts.filter(w => w.c === 'Run');
-  const why = r => { if (r.in) return 'indoor/treadmill'; if (!r.dist || r.dist < 3) return 'under 3 km'; if (r.dur < 15) return 'under 15 min'; if (!r.hr) return 'no heart rate'; if (r.hr < hr0 + 25) return 'HR too low'; if (r.hr > 0.97 * hmax) return 'HR near max'; const p = r.dur * 60 / r.dist; if (p < 150 || p > 720) return 'implausible pace'; return null; };
+  const why = r => { if (!r.dist || r.dist < 3) return 'under 3 km'; if (r.dur < 15) return 'under 15 min'; if (!r.hr) return 'no heart rate'; if (r.hr < hr0 + 25) return 'HR too low'; if (r.hr > 0.97 * hmax) return 'HR near max'; const p = r.dur * 60 / r.dist; if (p < 150 || p > 720) return 'implausible pace'; return null; };
   const used = [];
   const excl = opt.excl || new Set();
   for (const r of all) { r.exclude = excl.has(runKey(r)) ? 'excluded by you' : why(r); if (!r.exclude) used.push(r); }
+  // Indoor runs count with half weight and their own pace offset, learned against the outdoor runs. That needs outdoor runs to compare with.
+  if (opt.indoor === false || used.filter(r => !r.in).length < 6) for (let i = used.length - 1; i >= 0; i--) if (used[i].in) { used[i].exclude = 'indoor, needs 6 outdoor runs to compare with'; used.splice(i, 1); }
+  const haveIn = used.some(r => r.in), out_ = haveIn ? used.filter(r => !r.in) : used;
   if (used.length < 10) return { ok: false, reason: `Needs at least 10 qualifying runs with heart rate (have ${used.length}).`, used, all };
   const tmin = used[0].n, tmax = used[used.length - 1].n;
   if (tmax - tmin < 28) return { ok: false, reason: 'Needs at least 4 weeks of qualifying runs.', used, all };
-  const haveEl = used.filter(r => isNum(r.el)).length >= 0.6 * used.length, haveT = used.filter(r => isNum(r.tc)).length >= 0.6 * used.length;
-  const elMed = median(used.map(r => isNum(r.el) && r.dist ? r.el / r.dist : null)) || 0, tMed = median(used.map(r => r.tc)) ?? 15;
+  const haveEl = out_.filter(r => isNum(r.el)).length >= 0.6 * out_.length, haveT = out_.filter(r => isNum(r.tc)).length >= 0.6 * out_.length;
+  const elMed = median(out_.map(r => isNum(r.el) && r.dist ? r.el / r.dist : null)) || 0, tMed = median(out_.map(r => r.tc)) ?? 15;
   const mAt = n => { const i = Math.max(0, Math.min(A.N - 1, n - A.start)); return isNum(A.trendFill[i]) ? A.trendFill[i] : S.profile.weight; };
   const rows = used.map(r => {
     const v = r.dist * 1000 / (r.dur * 60), m = mAt(r.n);
     const y = Math.log(v) + gamma * Math.log(m / mref) - Math.log((r.hr - hr0) / (href - hr0));
-    const z = [Math.log(r.dur / 60)]; if (haveEl) z.push(isNum(r.el) && r.dist ? r.el / r.dist : elMed); if (haveT) z.push((isNum(r.tc) ? r.tc : tMed) - 15);
+    const z = [Math.log(r.dur / 60)]; if (haveEl) z.push(isNum(r.el) && r.dist ? r.el / r.dist : r.in ? 0 : elMed); if (haveT) z.push((isNum(r.tc) && !r.in ? r.tc : tMed) - 15); if (haveIn) z.push(r.in ? 1 : 0);
     return { r, y, z, m };
   });
   const step = opt.step ?? 14, K = Math.max(3, Math.min(60, Math.ceil((tmax - tmin) / step) + 1));
   // Weakly-informative physiological priors on covariate effects (log-speed units):
   // duration (cardiac drift) ≈ −0.03 ± 0.015 per ln(min/60); climb ≈ −0.003 ± 0.003 per m/km; heat ≈ −0.002 ± 0.003 per °C above 15.
   const pr = [[-0.03, 0.015]]; if (haveEl) pr.push([-0.003, 0.003]); if (haveT) pr.push([-0.002, 0.003]);
+  const IN_SD = 0.04; if (haveIn) pr.push([0, IN_SD]); // treadmill pace vs outdoor pace at the same effort: unknown, typically within ±7%
   const knots = Array.from({ length: K }, (_, k) => tmin + (tmax - tmin) * k / (K - 1));
   const X = rows.map(o => hatBasis(o.r.n, knots).concat(o.z)), Y = rows.map(o => o.y), n = Y.length, p = X[0].length;
-  const full = opt.full || new Set(), F = rows.map(o => full.has(runKey(o.r)));
+  const full = opt.full || new Set(), F = rows.map(o => full.has(runKey(o.r))), W0 = haveIn ? rows.map(o => o.r.in ? 0.5 : 1) : null;
   // λ by GCV
-  const s0 = (psplineFit(X, Y, K, 30, null, 12, null, F) || { s: 0.03 }).s, prior = { mu: pr.map(q => q[0]), tau: pr.map(q => Math.pow(s0 / q[1], 2)) };
-  const init = psplineFit(X, Y, K, 30, null, 12, prior, F); if (!init) return { ok: false, reason: 'Model could not be fitted.', used, all };
+  const s0 = (psplineFit(X, Y, K, 30, null, 12, null, F, W0) || { s: 0.03 }).s, prior = { mu: pr.map(q => q[0]), tau: pr.map(q => Math.pow(s0 / q[1], 2)) };
+  const init = psplineFit(X, Y, K, 30, null, 12, prior, F, W0); if (!init) return { ok: false, reason: 'Model could not be fitted.', used, all };
   let best = null;
-  for (const lam of [1, 3, 10, 30, 100, 300, 1000, 3000]) { const f = psplineFit(X, Y, K, lam, init.w, 8, prior, F); if (!f) continue; const g = gcvScore(f, n, p); if (!best || g.gcv < best.g.gcv) best = { lam, f, g }; }
-  const fit = psplineFit(X, Y, K, best.lam, best.f.w, 15, prior, F) || best.f;
+  for (const lam of [1, 3, 10, 30, 100, 300, 1000, 3000]) { const f = psplineFit(X, Y, K, lam, init.w, 8, prior, F, W0); if (!f) continue; const g = gcvScore(f, n, p); if (!best || g.gcv < best.g.gcv) best = { lam, f, g }; }
+  const fit = psplineFit(X, Y, K, best.lam, best.f.w, 15, prior, F, W0) || best.f;
   const fAt = (beta, t) => hatBasis(t, knots).reduce((s, b, k) => s + b * beta[k], 0);
   // Bootstrap
-  const B = opt.boot ?? 150, R = rng(12345 + n), grid = [];
+  const B = opt.boot ?? 150, R = rng(12345 + n), R2 = rng(777 + n), grid = [];
   for (let t = tmin; t <= tmax; t += Math.max(1, Math.round((tmax - tmin) / 120))) grid.push(t); if (grid[grid.length - 1] !== tmax) grid.push(tmax);
   const boots = [];
   for (let b = 0; b < B; b++) {
     const idx = Array.from({ length: n }, () => Math.floor(R() * n));
-    const Xb = idx.map(i => X[i]), Yb = idx.map(i => Y[i]), wb = idx.map(i => fit.w[i]), Fb = idx.map(i => F[i]);
+    const Xb = idx.map(i => X[i]), Yb = idx.map(i => Y[i]), wb = idx.map(i => fit.w[i]), Fb = idx.map(i => F[i]), Bb = W0 && idx.map(i => W0[i]);
+    // Carry the uncertainty about the treadmill offset into the ranges: each resample starts from a different plausible offset
+    let pb = prior; if (haveIn) { let g = 0; for (let k = 0; k < 6; k++) g += R2(); pb = { mu: prior.mu.slice(0, -1).concat((g - 3) / 0.7071 * IN_SD), tau: prior.tau }; }
     let lamB = best.lam;
-    if (opt.bootLambda !== false) { let bg = Infinity; for (const lam of [1, 10, 100, 1000, 3000]) { const fb = psplineFit(Xb, Yb, K, lam, wb, 4, prior, Fb); if (!fb) continue; const g = gcvScore(fb, n, p).gcv; if (g < bg) { bg = g; lamB = lam; } } }
-    const f = psplineFit(Xb, Yb, K, lamB, wb, 5, prior, Fb);
+    if (opt.bootLambda !== false) { let bg = Infinity; for (const lam of [1, 10, 100, 1000, 3000]) { const fb = psplineFit(Xb, Yb, K, lam, wb, 4, pb, Fb, Bb); if (!fb) continue; const g = gcvScore(fb, n, p).gcv; if (g < bg) { bg = g; lamB = lam; } } }
+    const f = psplineFit(Xb, Yb, K, lamB, wb, 5, pb, Fb, Bb);
     if (f) boots.push(f.beta);
   }
   const fGrid = grid.map(t => fAt(fit.beta, t));
@@ -684,7 +690,7 @@ function fitFitness(A, S, opt = {}) {
   const betaZ = fit.beta.slice(K), seZ = betaZ.map((_, j) => robustSd(boots.map(be => be[K + j])));
   const paceFrom = (fv, m, g = gamma) => 1000 * Math.pow(m / mref, g) / Math.exp(fv);
   const M = {
-    ok: true, prior: pr, gamma, hr0, href, mref, n, K, knots, lambda: best.lam, edf: best.g.edf, s: fit.s, tmin, tmax, haveEl, haveT, used, all, rows, boots, betaZ, seZ, grid, fGrid, band,
+    ok: true, prior: pr, gamma, hr0, href, mref, n, K, knots, lambda: best.lam, edf: best.g.edf, s: fit.s, tmin, tmax, haveEl, haveT, haveIn, used, all, rows, boots, betaZ, seZ, grid, fGrid, band,
     f: t => fAt(fit.beta, Math.min(Math.max(t, tmin), tmax)),
     fBoot: t => boots.map(be => fAt(be, Math.min(Math.max(t, tmin), tmax))),
     mAt, paceFrom, wCov: A.wFirstN != null ? [A.wFirstN, A.wLastObsN] : null, wAnchor: A.wAnchor || null,
@@ -692,7 +698,7 @@ function fitFitness(A, S, opt = {}) {
     hrAtPace(t, m, paceSec) { const ratio = (1000 / paceSec) * Math.pow(m / mref, gamma) / Math.exp(this.f(t)); return hr0 + ratio * (href - hr0); },
     hrAtPaceBoot(t, m, paceSec) { return this.fBoot(t).map(fv => hr0 + (1000 / paceSec) * Math.pow(m / mref, gamma) / Math.exp(fv) * (href - hr0)); }
   };
-  rows.forEach((o, i) => { o.r.yAdj = o.y - o.z.reduce((s, z, j) => s + z * betaZ[j], 0); o.r.stdPace = 1000 / Math.exp(o.r.yAdj); o.r.weight = fit.w[i]; o.r.resid = fit.res[i]; o.r.forced = F[i]; });
+  rows.forEach((o, i) => { o.r.yAdj = o.y - o.z.reduce((s, z, j) => s + z * betaZ[j], 0); o.r.stdPace = 1000 / Math.exp(o.r.yAdj); o.r.weight = F[i] || !W0 ? fit.w[i] : fit.w[i] / W0[i]; o.r.resid = fit.res[i]; o.r.forced = F[i]; });
   return M;
 }
 /* Split pace change between two dates into fitness and weight contributions (sequential decomposition). */
@@ -1635,7 +1641,8 @@ const GUIDE = [
       <p><b>Heart rate per run:</b> normally taken from the average stored with the workout. Some apps store only the individual heart‑rate samples. Then the dashboard calculates the average itself from the samples recorded during the run: time‑weighted, so irregular sampling doesn’t skew it, and only if the samples cover at least half the run. Such runs are noted as such when you open the run. If the same run was recorded twice, the records are combined, and a stored average beats a calculated one.</p>
       <p><b>Your control per run</b> (open a run under Run, Runs): each run with heart rate is <b>automatic</b>, <b>counted fully</b> or <b>left out</b>.</p>
       <ul><li><b>Automatic:</b> a run that doesn’t fit the pattern of your other runs (much faster or slower than expected for its heart rate) gets <b>less weight</b>, and the run shows how far off it was. This is relative to your other runs, so it can change when the model refits; it isn’t a reliable way to spot interval sessions.</li><li><b>Count fully:</b> for a normal, representative run that just looked off. The model refits with that run at full weight.</li><li><b>Leave out:</b> for intervals, very hilly or hot runs, runs with many stops, and heart‑rate or GPS glitches. Their average pace and heart rate don’t reflect steady aerobic fitness (heart rate lags behind fast reps, and averages mix warm‑up, reps and recovery). Runs you leave out still count for km, sessions, training load and the fitness and fatigue chart; they only stay out of this model.</li><li>Choose <b>Automatic</b> again at any time. Your choices are saved and included in backups.</li></ul>
-      <p><b>Runs it skips:</b> indoor/treadmill, under 3 km or 15 minutes, no heart rate, average HR within 25 bpm of resting or above 97% of max, and implausible paces. Run, Runs shows which runs were used and why others weren’t.</p>
+      <p><b>Indoor runs:</b> the app reads the indoor flag that comes with each workout in Apple Health. Without GPS, treadmill pace is less certain and can be off in the same direction every time. So an indoor run counts half, and the model learns how your indoor pace compares with your outdoor pace at the same heart rate and takes that difference out. It needs at least 6 outdoor runs to compare with; until then indoor runs wait. After a stretch of only indoor runs the range around your fitness gets wider, because it can’t be checked outdoors. Correct the distance on your watch after a treadmill run, and choose <b>Count fully</b> if you trust it.</p>
+      <p><b>Runs it skips:</b> under 3 km or 15 minutes, no heart rate, average HR within 25 bpm of resting or above 97% of max, and implausible paces. Run, Runs shows which runs were used and why others weren’t.</p>
       <p><b>Reading the chart:</b> the blue line is fitness alone (everything rescaled to today’s weight). The dashed line is what the model says you’d actually have run then, at your weight on that date. Grey dots are individual runs after standardisation; × marks runs given less weight.</p>
       <p><b>Limits:</b> it’s only as good as the HR data. Wrist HR spikes, or runs where you stopped a lot, add noise. Expect the model to need 10+ qualifying runs over 4+ weeks before it appears, and 2–3 months before trends are trustworthy.</p>` },
     { id: 'g-load', t: 'Training load, fitness and fatigue', b: `
@@ -1759,7 +1766,7 @@ const GUIDE = [
         <li><b>A data type shows “None”:</b> check that the source app (COROS or your scale) has Apple Health permission for that type, open the Health app to confirm the data appears there, then export again.</li>
         <li><b>Duplicate workouts:</b> if two sources record the same session, or the same session appears in two imports, it is kept once: the version with the most data (HR, distance) wins. See <a href="#" data-toc="g-merge">how imports are merged</a>.</li>
         <li><b>Steps or sleep look doubled:</b> they shouldn’t. For each day or night the source with the highest total is used rather than adding sources together.</li>
-        <li><b>The fitness model is missing:</b> it needs 10+ outdoor runs with HR over 4+ weeks. Run, Runs shows why individual runs were left out.</li>
+        <li><b>The fitness model is missing:</b> it needs 10+ runs with HR over 4+ weeks, at least 6 of them outdoors if some are indoors. Run, Runs shows why individual runs were left out.</li>
         <li><b>Numbers look off after changing max HR or resting HR:</b> that’s expected. Load and the model are recomputed from your settings.</li>
         <li><b>Data disappeared:</b> you probably opened the file from a different folder or browser. Move it back or restore a backup.</li>
       </ul>` },
@@ -2221,11 +2228,12 @@ function runPlan(el) {
 }
 function runFitness(el) {
   const S = state.settings, ri = raceInfo(), M = MODEL; let body;
-  if (!M.ok) body = `<section class="block open"><p class="empty" style="padding-top:0">${esc(M.reason)} It uses steady outdoor runs with an average heart rate.</p><button class="btn" data-go="running:runs">See which runs count</button></section>`;
+  if (!M.ok) body = `<section class="block open"><p class="empty" style="padding-top:0">${esc(M.reason)} It uses steady runs with an average heart rate.</p><button class="btn" data-go="running:runs">See which runs count</button></section>`;
   else {
     const m = M.mAt(M.tmax), now = M.paceAt(M.tmax, m), boot = M.fBoot(M.tmax).map(f => M.paceFrom(f, m)), sp = splitChange(M, M.tmax - 56, M.tmax), gh = ri.goalPace ? M.hrAtPace(M.tmax, m, ri.goalPace) : null, gB = ri.goalPace ? M.hrAtPaceBoot(M.tmax, m, ri.goalPace) : [];
     const eff = [`Twice the duration costs ${fmtDelta(now * (Math.exp(-M.betaZ[0] * Math.LN2) - 1))} per km at the same heart rate, from cardiac drift (±${f0(now * M.seZ[0] * Math.LN2 * 1.645)} s).`]; let j = 1;
     if (M.haveEl) { eff.push(`10 m more climb per km: ${fmtDelta(now * (Math.exp(-M.betaZ[j] * 10) - 1))} per km (±${f0(now * M.seZ[j] * 10 * 1.645)} s).`); j++; } if (M.haveT) eff.push(`10 °C warmer: ${fmtDelta(now * (Math.exp(-M.betaZ[j] * 10) - 1))} per km (±${f0(now * M.seZ[j] * 10 * 1.645)} s).`);
+    if (M.haveIn) { const b = M.betaZ[M.betaZ.length - 1], k = M.rows.filter(o => o.r.in).length; eff.push(`Indoors you read ${Math.abs(now * (Math.exp(-b) - 1)) < 0.5 ? 'the same as' : `${fmtDelta(now * (Math.exp(-b) - 1)).replace(/^[−+]/, '')} per km ${b > 0 ? 'faster' : 'slower'} than`} outdoors at the same heart rate (±${f0(now * M.seZ[M.seZ.length - 1] * 1.645)} s, from ${plural(k, 'indoor run')}). That difference is taken out, and indoor runs count half.`); }
     eff.push(M.wCov ? `Body weight per run comes from your smoothed scale trend${M.wAnchor ? `, interpolated back to your profile weight (${f1(M.wAnchor.kg)} kg on ${fd(M.wAnchor.n)}) before the first weigh‑in` : ', held at the first value before the first weigh‑in'} and held after your latest one.` : `No scale data yet, so body weight stays at your profile weight (${f1(S.profile.weight)} kg).`);
     eff.push('Run length, hills and heat start from physiological estimates and are updated by your own data, so they can’t drift to implausible values.', `${M.n} runs. Smoothness chosen by cross‑validation (about ${f1(M.edf)} effective parameters). Body‑mass sensitivity γ = ${M.gamma}. Resting HR ${Math.round(M.hr0)}, max HR ${A.hrMax}.`);
     if (!M.haveEl) eff.push('Your export has no elevation, so hilly runs add noise.'); if (!M.haveT) eff.push('Your export has no temperature, so hot runs look slower than they were.');
@@ -2255,17 +2263,17 @@ function runLoad(el) {
   const ws = curWeek(), first = A.runs.length ? weekStartOf(A.runs[0].n) : ws, cnt = clamp(Math.round((ws - first) / 7) + 1, 10, 26), L = [], K = [], G = []; for (let k = cnt - 1; k >= 0; k--) { const s = ws - 7 * k; L.push(fd(s)); K.push(+weekKm(s).toFixed(1)); G.push(+weekLong(s).toFixed(1) || null); }
   mk('c-weekly', { type: 'bar', data: { labels: L, datasets: [bars('Week', K, css('mist')), line('Longest run', G, css('ink'), { borderWidth: 1.6, pointRadius: 2.5, tension: 0, spanGaps: false })] }, options: chartOpts({ y: { beginAtZero: true } }), fmt: v => f1(v) + ' km', fx: k => 'Week of ' + L[k] });
 }
-const runIs = r => r.exclude === 'excluded by you' ? ['out', 'Excluded by you'] : r.exclude ? ['no', r.exclude[0].toUpperCase() + r.exclude.slice(1)] : r.forced ? ['yes', 'Counted fully'] : r.weight != null && r.weight < 0.6 ? ['less', `Less weight${isNum(r.resid) ? `, ${Math.abs(Math.round((Math.exp(r.resid) - 1) * 100))}% ${r.resid > 0 ? 'faster' : 'slower'} than expected` : ''}`] : r.exclude === null ? ['yes', 'In the fitness model'] : ['no', 'Model needs more runs'];
+const runIs = r => r.exclude === 'excluded by you' ? ['out', 'Excluded by you'] : r.exclude ? ['no', r.exclude[0].toUpperCase() + r.exclude.slice(1)] : r.forced ? ['yes', 'Counted fully'] : r.weight != null && r.weight < 0.6 ? ['less', `${r.in ? 'Indoor, less weight' : 'Less weight'}${isNum(r.resid) ? `, ${Math.abs(Math.round((Math.exp(r.resid) - 1) * 100))}% ${r.resid > 0 ? 'faster' : 'slower'} than expected` : ''}`] : r.in && r.exclude === null ? ['less', 'Indoor, half weight'] : r.exclude === null ? ['yes', 'In the fitness model'] : ['no', 'Model needs more runs'];
 function runRuns(el) {
   const R = A.runs.slice().reverse(), show = R.slice(0, state.runsShown); let last = '';
   el.innerHTML = R.length ? `<section class="block open"><p class="note">Every run counts towards km and training load. The marks show which ones feed the fitness model.</p><div class="row gap-s" style="gap:6px 18px;font-size:14px"><span><i class="st yes"></i>In the model</span><span><i class="st less"></i>Less weight</span><span><i class="st"></i>Left out</span></div>
-    <div class="rows">${show.map(r => { const m = monthKey(r.n), h = m !== last ? `<h3 class="mon">${monthLong(m)} ${m.slice(0, 4)}</h3>` : ''; last = m; const [c, t] = runIs(r); return h + `<button class="ses" data-run="${esc(runKey(r))}"><span class="d"><b>${fd(r.n, { day: 'numeric' })}</b>${fd(r.n, { weekday: 'short' })}</span><span><span class="t">${fmtPace(r.pace)} <span class="muted" style="font-weight:400">/km</span></span><span class="m" style="display:block"><i class="st ${c}"></i>${fmtDur(r.dur)}${r.hr ? `, ${r.hr} bpm` : ', no heart rate'}</span></span><span class="r">${f1(r.dist)}<small>km</small></span></button>`; }).join('')}</div>${R.length > show.length ? `<div class="gap"><button class="btn wide" data-act="more-runs">Show ${Math.min(40, R.length - show.length)} earlier runs</button></div>` : ''}</section>` : '<p class="empty">No runs found in your export.</p>';
+    <div class="rows">${show.map(r => { const m = monthKey(r.n), h = m !== last ? `<h3 class="mon">${monthLong(m)} ${m.slice(0, 4)}</h3>` : ''; last = m; const [c, t] = runIs(r); return h + `<button class="ses" data-run="${esc(runKey(r))}"><span class="d"><b>${fd(r.n, { day: 'numeric' })}</b>${fd(r.n, { weekday: 'short' })}</span><span><span class="t">${fmtPace(r.pace)} <span class="muted" style="font-weight:400">/km</span></span><span class="m" style="display:block"><i class="st ${c}"></i>${r.in ? 'Indoor, ' : ''}${fmtDur(r.dur)}${r.hr ? `, ${r.hr} bpm` : ', no heart rate'}</span></span><span class="r">${f1(r.dist)}<small>km</small></span></button>`; }).join('')}</div>${R.length > show.length ? `<div class="gap"><button class="btn wide" data-act="more-runs">Show ${Math.min(40, R.length - show.length)} earlier runs</button></div>` : ''}</section>` : '<p class="empty">No runs found in your export.</p>';
 }
 function openRun(key) {
   const r = A.runs.find(x => runKey(x) === key); if (!r) return; const [c, t] = runIs(r), S = state.settings, rule = r.exclude && r.exclude !== 'excluded by you', mode = r.exclude === 'excluded by you' ? 'out' : r.forced ? 'full' : 'auto';
   const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
   openSheet(fd(r.n, { weekday: 'long', day: 'numeric', month: 'long' }), `<div class="fig fig-l">${f1(r.dist)}<small>km in ${fmtDur(r.dur)}</small></div><dl class="pairs gap">${row('Pace', fmtPace(r.pace) + ' /km')}${row('Average heart rate', r.hr ? `${r.hr} bpm <span class="off">(${Math.round(r.hr / A.hrMax * 100)}% of max)</span>` : '')}${row('Highest heart rate', r.mx ? r.mx + ' bpm' : '')}${row('Climb', r.el ? `${Math.round(r.el)} m` : '')}${row(`Standardised pace at ${S.profile.refHR} bpm`, r.stdPace && !r.exclude ? fmtPace(r.stdPace) + ' /km' : '')}${row('Recorded by', esc(r.src || ''))}</dl>${r.hs ? '<p class="note">The average heart rate was worked out from the samples recorded during this run.</p>' : ''}
-    <div class="gap-l">${head('In the fitness model', help('g-model'), 'h3')}${rule ? `<p class="muted">${t}, so this run can’t be used. It still counts for km and training load.</p>` : `${seg('runmode', [['auto', 'Automatic'], ['full', 'Count fully'], ['out', 'Leave out']], mode, 'Model use', 'full')}<p class="note gap"><i class="st ${c}"></i>${t}. ${{ auto: 'Runs that don’t fit the pattern of the others get less say.', full: 'Good for a normal run that just looked off.', out: 'Right for intervals, very hilly or hot runs, and heart rate or GPS glitches. It still counts for km and training load.' }[mode]}</p>`}</div>`);
+    <div class="gap-l">${head('In the fitness model', help('g-model'), 'h3')}${rule ? `<p class="muted">${t}, so this run can’t be used. It still counts for km and training load.</p>` : `${seg('runmode', [['auto', 'Automatic'], ['full', 'Count fully'], ['out', 'Leave out']], mode, 'Model use', 'full')}<p class="note gap"><i class="st ${c}"></i>${t}. ${{ auto: r.in ? 'Pace is less certain indoors, so this run has half a say and is compared with your outdoor runs first.' : 'Runs that don’t fit the pattern of the others get less say.', full: r.in ? 'Good for a treadmill run where you corrected the distance.' : 'Good for a normal run that just looked off.', out: 'Right for intervals, very hilly or hot runs, and heart rate or GPS glitches. It still counts for km and training load.' }[mode]}</p>`}</div>`);
   sheet.run = key;
 }
 
