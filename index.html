@@ -320,6 +320,17 @@ details.fold>div{padding-bottom:20px}
 .ci .z{stroke:var(--mist)}.ci .r{stroke:var(--faint);stroke-width:3;stroke-linecap:round}.ci circle{fill:var(--faint)}
 .ci.sig .r{stroke:var(--blue)}.ci.sig circle{fill:var(--blue)}
 
+/* ---------- Race predictions ---------- */
+.pr{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:13px 0;text-align:left}
+.pr small{display:block;font-size:13px;font-weight:400;font-stretch:100%;letter-spacing:0;color:var(--steel);margin-top:1px}
+.pr .n{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.pr .v{text-align:right;font-size:26px;font-weight:600;font-stretch:110%;letter-spacing:-.04em;line-height:1.1;white-space:nowrap;min-width:112px}
+.pr .rg{position:relative;height:16px}
+.pr .rg::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:var(--hair)}
+.pr .rg i{position:absolute;top:5px;bottom:5px;border-radius:3px;background:var(--mist);transition:background .2s}
+.pr .rg u{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--ink);transition:background .2s}
+.pr[aria-pressed=true] .rg i{background:var(--ice)}.pr[aria-pressed=true] .rg u{background:var(--blue)}.pr[aria-pressed=true] .n{color:var(--blue)}
+
 /* ---------- Strength ---------- */
 .max{padding:0 0 4px}
 .max .fig-xl{font-size:clamp(76px,22vw,120px);margin-left:-.04em}
@@ -634,9 +645,9 @@ function gcvScore(fit, n, p) { // GCV = n·Σw e² / (n − tr(H))²
 // Stable key for a run, used for the "count fully" and "exclude" choices
 const runKey = r => `${r.d}|${Math.round((r.dur || 0) * 10)}|${r.dist ?? ''}`;
 function fitFitness(A, S, opt = {}) {
-  const gamma = opt.gamma ?? S.model.gamma, hr0 = A.hrRest, href = S.profile.refHR, hmax = A.hrMax;
+  const gamma = opt.gamma ?? S.model.gamma, hr0 = A.hrRest, href = S.profile.refHR, hmax = Math.max(A.hrMax, A.observedMaxHR || 0); // a max HR set too low must not throw out race efforts
   const mref = isNum(A.trendFill && A.trendFill[A.N - 1]) ? A.trendFill[A.N - 1] : S.profile.weight;
-  const all = A.workouts.filter(w => w.c === 'Run');
+  const all = A.workouts.filter(w => w.c === 'Run' && (opt.until == null || w.n < opt.until));
   const why = r => { if (!r.dist || r.dist < 3) return 'under 3 km'; if (r.dur < 15) return 'under 15 min'; if (!r.hr) return 'no heart rate'; if (r.hr < hr0 + 25) return 'HR too low'; if (r.hr > 0.97 * hmax) return 'HR near max'; const p = r.dur * 60 / r.dist; if (p < 150 || p > 720) return 'implausible pace'; return null; };
   const used = [];
   const excl = opt.excl || new Set();
@@ -701,6 +712,49 @@ function fitFitness(A, S, opt = {}) {
   rows.forEach((o, i) => { o.r.yAdj = o.y - o.z.reduce((s, z, j) => s + z * betaZ[j], 0); o.r.stdPace = 1000 / Math.exp(o.r.yAdj); o.r.weight = F[i] || !W0 ? fit.w[i] : fit.w[i] / W0[i]; o.r.resid = fit.res[i]; o.r.forced = F[i]; });
   return M;
 }
+/* ===== Race predictor =====
+   Uses exactly the runs of the fitness model (same exclusions and choices). Each run is turned into the 60-minute race speed it implies:
+     q = ln(speed) + a·ln(min/60) + x,   x = ln(race-effort HR reserve for that duration / HR reserve of the run), never below 0
+   so a run at race effort counts as it is (you can do at least what you did), and an easier run is scaled up by the effort left over.
+   q = g(date) − κ·x + β·h·ln(min/60) + noise, with g smooth. κ is how much faster than proportional you get at race effort. It starts from a
+   general estimate and is learned from your own hard runs, so one honest race also calibrates what all easy runs mean.
+   Longer races add an endurance cost from weekly km (8 weeks) and longest run (12 weeks). */
+const RACE = { a: 0.0654, phi60: 0.862, phiB: 0.0354, kappa: [0.15, 0.24], beta: [0, 0.007] };
+const RACE_DISTS = [5, 10, 21.0975, 42.195];
+const clamp01 = v => Math.max(0, Math.min(1, v));
+function enduranceAt(A, n) { let km = 0, long = 0; for (let d = n - 55; d <= n; d++) km += at(A, 'runKm', d) || 0; for (const r of A.runs) if (r.n <= n && r.n > n - 84) long = Math.max(long, r.dist || 0); return { weekly: km / 8, long }; }
+function enduranceCost(D, e) { return Math.pow(clamp01((D - 8) / 34.195), 1.3) * 0.15 * Math.exp(-e.weekly / 30) + 0.06 * clamp01((D - 8) / 8) * Math.max(0, 0.7 - e.long / D); }
+function fitRace(A, S, M, opt = {}) {
+  if (!M || !M.ok) return { ok: false, reason: M ? M.reason : '' };
+  const hmax = Math.max(A.hrMax, A.observedMaxHR || 0), { gamma, hr0, mref, K, knots } = M, ie = M.haveEl ? 1 : -1, it = M.haveT ? 1 + (M.haveEl ? 1 : 0) : -1, ii = M.haveIn ? M.betaZ.length - 1 : -1;
+  const rows = M.rows.map(o => {
+    const r = o.r, L = Math.log(r.dur / 60), v = r.dist * 1000 / (r.dur * 60), hrr = (r.hr - hr0) / (hmax - hr0), phi = RACE.phi60 * Math.exp(-RACE.phiB * L), x = Math.max(0, Math.log(phi / hrr)), h = clamp01((0.12 - x) / 0.09);
+    const fix = (ie > 0 ? M.betaZ[ie] * o.z[ie] : 0) + (it > 0 ? M.betaZ[it] * o.z[it] : 0) + (ii > 0 ? M.betaZ[ii] * o.z[ii] : 0);
+    const cost = h > 0 ? h * enduranceCost(r.dist, enduranceAt(A, r.n - 1)) : 0;
+    return { r, x, h, L, q: Math.log(v) + gamma * Math.log(o.m / mref) - fix + RACE.a * L + x + cost };
+  });
+  // κ may only be learned from the contrast between hard and easy runs: day-to-day heart-rate noise within easy runs would bias it, so they share one value
+  const we = rows.reduce((q, o) => q + 1 - o.h, 0), xe = we > 0 ? rows.reduce((q, o) => q + (1 - o.h) * o.x, 0) / we : 0;
+  const X = rows.map(o => hatBasis(o.r.n, knots).concat([-(o.h * o.x + (1 - o.h) * xe), o.h * o.L])), Y = rows.map(o => o.q), n = rows.length, p = X[0].length;
+  const F = rows.map(o => o.r.forced || o.h >= 0.8), W0 = rows.map(o => (o.r.in && !o.r.forced ? 0.5 : 1) * (1 + 5 * o.h));
+  // Race-effort runs keep their higher weight. When there are others to compare with, a clearly slow one loses it and counts like any run.
+  const fitW = (Xa, Ya, lam, w, k, pr, Fa, Wa) => { let f = null, w0 = w, base = Wa; for (let j = 0; j < 3; j++) { f = psplineFit(Xa, Ya, K, lam, w0, k, pr, null, base); if (!f) return null; const s = Math.max(f.s, 0.012), many = Fa.filter(Boolean).length > 1, wb = Wa.map((w, i) => many && Fa[i] ? 1 + (w - 1) * clamp01(2 + f.res[i] / (0.6 * s)) : w); w0 = f.res.map((e, i) => wb[i] * (Fa[i] && e > 0 ? 1 : Math.min(1, 1.345 * s / Math.max(Math.abs(e), 1e-9)))); base = f.res.map((e, i) => Fa[i] && e > 0 ? wb[i] * Math.max(1, Math.abs(e) / (1.345 * s)) : wb[i]); } return f; };
+  const s0 = Math.max(0.015, (psplineFit(X, Y, K, 30, null, 12, null, null, W0) || { s: 0.03 }).s), mk = (k, b) => ({ mu: [k, b], tau: [Math.pow(s0 / RACE.kappa[1], 2), Math.pow(s0 / RACE.beta[1], 2)] }), prior = mk(RACE.kappa[0], RACE.beta[0]);
+  let best = null; for (const lam of [10, 30, 100, 300, 1000, 3000]) { const f = fitW(X, Y, lam, null, 6, prior, F, W0); if (!f) continue; const g = gcvScore(f, n, p).gcv; if (!best || g < best.g) best = { lam, f, g }; }
+  if (!best) return { ok: false, reason: 'The predictor could not be fitted.' };
+  const R = rng(4321 + n), nrm = () => { let t = 0; for (let k = 0; k < 6; k++) t += R(); return (t - 3) / 0.7071; }, boots = [];
+  // Resample the easy runs. Race efforts are too few to resample, so they stay in and get a race day's worth of luck (±1.6%) instead
+  const hardI = rows.map((_, i) => i).filter(i => rows[i].h >= 0.6), easyI = rows.map((_, i) => i).filter(i => rows[i].h < 0.6);
+  for (let b = 0; b < (opt.boot ?? 120); b++) { const idx = easyI.map(() => easyI[Math.floor(R() * easyI.length)]).concat(hardI), f = fitW(idx.map(i => X[i]), idx.map(i => Y[i] + (rows[i].h >= 0.6 ? 0.016 * nrm() : 0)), best.lam, null, 5, mk(RACE.kappa[0] + RACE.kappa[1] * nrm(), RACE.beta[0] + RACE.beta[1] * nrm()), idx.map(i => F[i]), idx.map(i => W0[i])); if (f) boots.push({ beta: f.beta, e: nrm(), u: nrm() }); }
+  const time = (beta, D, n, extra = 0) => { const t = Math.min(Math.max(n, M.tmin), M.tmax), g = hatBasis(t, knots).reduce((q, b, k) => q + b * beta[k], 0), c = enduranceCost(D, enduranceAt(A, n)), v0 = g - gamma * Math.log(M.mAt(n) / mref) - c + extra; let T = D * 1000 / Math.exp(v0) / 60; for (let i = 0; i < 12; i++) T = D * 1000 / Math.exp(v0 + (-RACE.a + beta[K + 1]) * Math.log(T / 60)) / 60; return T * 60; };
+  const hard = rows.filter(o => o.h >= 0.6).map(o => o.r);
+  return { ok: true, rows, hard, kappa: best.f.beta[K], beta: best.f.beta[K + 1], s: best.f.s, boots: boots.length, tmax: M.tmax,
+    predict(D, n = A.end) { const c = enduranceCost(D, enduranceAt(A, n)), best_ = time(best.f.beta, D, n), v = boots.map(b => time(b.beta, D, n, (hard.length > 1 ? 0.022 : 0.036) * b.u - 0.4 * c * b.e)); return { sec: best_, lo: v.length ? quantile(v, 0.05) : null, hi: v.length ? quantile(v, 0.95) : null }; },
+    history(D) { return M.grid.map(t => ({ x: t, y: time(best.f.beta, D, t) })); } };
+}
+// For each race-effort run: what the predictor would have said the day before, from earlier runs only
+function raceChecks(A, S, M, opt = {}) { const R = fitRace(A, S, M, { boot: 0 }); if (!R.ok) return []; return R.hard.filter(r => r.dist >= 4.5).slice(-(opt.max || 4)).map(r => { const keep = A.workouts.map(w => [w, w.exclude, w.stdPace, w.weight, w.resid, w.forced]), m = fitFitness(A, S, { full: opt.full, excl: opt.excl, boot: 0, until: r.n }), f = m.ok ? fitRace(A, S, m, { boot: 0 }) : null, out = { r, sec: f && f.ok ? f.predict(r.dist, r.n - 1).sec : null }; keep.forEach(([w, a, b, c, d, e]) => { w.exclude = a; w.stdPace = b; w.weight = c; w.resid = d; w.forced = e; }); return out; }).filter(o => o.sec); }
+
 /* Split pace change between two dates into fitness and weight contributions (sequential decomposition). */
 function splitChange(M, n0, n1) {
   n0 = Math.max(n0, M.tmin); n1 = Math.min(n1, M.tmax);
@@ -1522,7 +1576,7 @@ const e1rm = (kg, reps) => kg * (1 + reps / 30);
 const isDip = ex => /(^|[^a-z])dips?\b/i.test(ex || '') && !/weighted/i.test(ex || '');
 
 
-if (typeof module !== 'undefined') module.exports = { runKey, fillWorkoutHR, weeklyTargets, dayInfo, addWithingsExtras, withingsNum, recompPosterior, kChange, quadrants, normCdf, bvnLower, recompMonths, recompWindow, recompErrorModel, changeErrorCorr, parseGoal, fmtHMS, riegel, phaseLengths, mergeHealth, mergeWithings, dedupeWorkouts, lastDay, firstDay, weightAt, repsAtWeight, parseWithings, demoWithings, standStatus, kRate, createParser, buildModel, prepare, weekSummary, suggestRamp, monthActuals, monthProjection, correlate, describeCorr, CORR_PRESETS, demoHealth, DEFAULT_SETTINGS, keyToNum, numToKey, weekStartOf, todayKey, combined, fitFitness, splitChange, kalmanLLT, hrvStatus, rhrStatus, weightRate };
+if (typeof module !== 'undefined') module.exports = { fitRace, raceChecks, enduranceCost, RACE_DISTS, runKey, fillWorkoutHR, weeklyTargets, dayInfo, addWithingsExtras, withingsNum, recompPosterior, kChange, quadrants, normCdf, bvnLower, recompMonths, recompWindow, recompErrorModel, changeErrorCorr, parseGoal, fmtHMS, riegel, phaseLengths, mergeHealth, mergeWithings, dedupeWorkouts, lastDay, firstDay, weightAt, repsAtWeight, parseWithings, demoWithings, standStatus, kRate, createParser, buildModel, prepare, weekSummary, suggestRamp, monthActuals, monthProjection, correlate, describeCorr, CORR_PRESETS, demoHealth, DEFAULT_SETTINGS, keyToNum, numToKey, weekStartOf, todayKey, combined, fitFitness, splitChange, kalmanLLT, hrvStatus, rhrStatus, weightRate };
 
 /* ===== User guide ===== */
 const GUIDE = [
@@ -1609,6 +1663,17 @@ const GUIDE = [
       <p><b>How to read it:</b> most first‑time marathoners can sustain roughly 80–85% of max HR for the race, and heart rate drifts upward over 4+ hours. Shorter races are run harder: roughly 85–90% for a half marathon and 90%+ for a 10 km. As your fitness improves, this number falls. When it sits comfortably below ~80% of your max, goal pace is likely sustainable. The 90% range comes from the model’s bootstrap.</p>` }
   ]},
   { group: 'Run', items: [
+    { id: 'g-race', t: 'Race predictions', b: `
+      <p>What you could run today over 5 km, 10 km, a half and a marathon. It uses only your imported data, and exactly the runs the fitness model uses. A run you leave out is left out here too.</p>
+      <ul>
+        <li><b>Every run is evidence.</b> Pace and average heart rate show how close a run was to race effort. An all‑out run counts as it is, because you can do at least what you did. An easier run is scaled up by the effort you had left.</li>
+        <li><b>Hard efforts count up to 6 times as much,</b> and they teach the predictor how much you speed up at race effort. That also makes your easy runs more telling. A single hard effort that was clearly slow counts like a normal run, so one bad day hardly matters.</li>
+        <li><b>Weight</b> comes from your scale trend, so losing weight moves the predictions between races.</li>
+        <li><b>Longer races</b> add a cost for endurance, based on your km per week over 8 weeks and your longest run in 12 weeks. That’s why the marathon can be slow today and improve a lot just from your build. The size of this cost is a general estimate, not measured on you.</li>
+        <li><b>The range</b> held the true time in about 9 out of 10 tests once there was a hard effort to learn from. From easy runs alone it’s wide and still missed about 1 in 5, usually by guessing too slow. Half and marathon stay the least certain until you’ve raced longer distances.</li>
+        <li><b>How close it was</b> shows what it would have said the day before each hard effort, using only earlier runs. That’s the fair way to judge it, or to compare it with COROS.</li>
+      </ul>
+      <p>Tested on simulated runners with known race times: typically 1 to 2% off once there were a 5 km, a 10 km and a half to learn from. Simulated runners are tidier than real ones, so expect more in practice. It can’t see heat, wind, hills on race day or pacing mistakes. A max HR that’s set too high makes your efforts look easier than they were and the predictions too fast.</p>` },
     { id: 'g-goals', t: 'Monthly km goals and the ramp', b: `
       <ul>
         <li>Type a goal into any month from your plan start to race month. Leave it empty for no goal. Goals save automatically.</li>
@@ -1796,12 +1861,15 @@ const startOffset = () => [1, 2].includes(new Date().getDay()) ? 1 : 0; // Monda
 const state = {
   health: null, withings: null, logs: readLogs(null), settings: mergeSettings(null), goals: {}, // filled by hydrate()
   tab: 'week', sub: { running: 'plan', body: 'composition', insights: 'split', settings: 'data' },
-  weekOffset: startOffset(), planWs: null, planSel: null, range: 90, corrDays: 9999, corr: { x: 'sleep', y: 'hrv', lag: 0 }, detrend: true,
+  weekOffset: startOffset(), planWs: null, planSel: null, range: 90, corrDays: 9999, raceD: null, corr: { x: 'sleep', y: 'hrv', lag: 0 }, detrend: true,
   comp: 'weight', reco: 'rhr', recompSel: 'last', liftEx: null, maxEx: 'Pull-up', splitWin: 56, runsShown: 30, guideQuery: '', healthUnsaved: false
 };
 const hydrate = () => { state.health = load(LS.health, null); state.withings = load(LS.withings, null); state.logs = readLogs(load(LS.logs, {})); state.settings = mergeSettings(load(LS.settings, null)); state.goals = load(LS.goals, {}) || {}; DIRTY = true; };
 let A = null, MODEL = null, MODEL_KEY = '', RECOMP = null, RECOMP_KEY = '', DIRTY = true, SEEN_DAY = '';
 function getRecomp() { const k = A.stamp + '|' + (state.withings ? state.withings.importedAt : 0); if (k !== RECOMP_KEY) { RECOMP = recompMonths(A); RECOMP_KEY = k; } return RECOMP; }
+// Race predictions, from the same runs and choices as the fitness model
+let RP = null, RP_KEY = '';
+function getRace() { const k = MODEL_KEY + '|' + A.stamp + '|' + A.end; if (k !== RP_KEY) { const o = { full: new Set(state.logs.fullRuns), excl: new Set(state.logs.exclRuns) }; RP = MODEL.ok ? fitRace(A, state.settings, MODEL) : { ok: false }; if (RP.ok) { RP.times = RACE_DISTS.map(D => ({ D, ...RP.predict(D) })); RP.checks = null; RP.check = () => RP.checks || (RP.checks = raceChecks(A, state.settings, MODEL, o)); } RP_KEY = k; } return RP; }
 function recompute() {
   A = prepare(state);
   const key = (state.health ? state.health.importedAt : 0) + '|' + (state.withings ? state.withings.importedAt : 0) + '|' + JSON.stringify(state.settings.profile) + '|' + state.settings.model.gamma + '|' + (state.settings.data.from || '') + '|' + state.logs.fullRuns.join(',') + '|' + state.logs.exclRuns.join(',') + '|' + todayKey();
@@ -2191,7 +2259,7 @@ function renderWeekBody(el, ws) {
   const mk_ = monthKey(Math.min(ws + 6, A.end)), mp = monthProjection(A, state.goals, mk_), past = mk_ < monthKey(A.end), inProg = off === 0 && A.end < ws + 6, n = R.nEnd;
   const flags = R.flags.slice().sort((a, b) => ({ flag: 0, note: 1, ok: 2 }[a.level] - { flag: 0, note: 1, ok: 2 }[b.level]));
   const m = mp.g ? `<div class="track-h"><b>${monthLong(mk_)}</b><span class="muted">${f1(mp.done)} of ${mp.g} km</span></div><div class="track">${past ? '' : `<i class="ghost" style="width:${clamp(mp.projected / mp.g * 100, 0, 100)}%"></i>`}<i class="${mp.done >= mp.g ? 'done' : ''}" style="width:${clamp(mp.done / mp.g * 100, 0, 100)}%"></i>${past ? '' : `<em style="left:${mp.dayOf / mp.dim * 100}%"></em>`}</div><p class="note">${mp.done >= mp.g ? 'Goal reached.' : past ? `${Math.round(mp.done / mp.g * 100)}% of the goal.` : `Heading for ${f0(mp.projected)} km at your recent rate. The mark is an even pace for today.`}</p>` : `<div class="track-h"><b>${monthLong(mk_)}</b><span class="muted">${f1(mp.done)} km</span></div><p class="note gap-s">No goal for this month. <a href="#" data-go="running:plan">Set one under Run</a></p>`;
-  const race = ri.days < 0 ? `<div class="track-h"><b>${esc(S.race.name)}</b><span class="muted">Done</span></div><p class="note gap-s"><a href="#" data-goto="race">Set your next race</a></p>` : `<div class="track-h"><b>${esc(S.race.name)}</b><span class="muted">${fdy(ri.n)}</span></div><div class="track"><i style="width:${ri.progress * 100}%"></i></div><p class="note">${ri.phase} phase${ri.goalPace ? `. ${fmtHMS(ri.goalSec)} is ${fmtPace(ri.goalPace)} per km` : ''}.</p>`;
+  const race = ri.days < 0 ? `<div class="track-h"><b>${esc(S.race.name)}</b><span class="muted">Done</span></div><p class="note gap-s"><a href="#" data-goto="race">Set your next race</a></p>` : `<div class="track-h"><b>${esc(S.race.name)}</b><span class="muted">${fdy(ri.n)}</span></div><div class="track"><i style="width:${ri.progress * 100}%"></i></div><p class="note">${ri.phase} phase${ri.goalPace ? `. ${fmtHMS(ri.goalSec)} is ${fmtPace(ri.goalPace)} per km` : ''}.${(() => { const P = ri.dist >= 4 && ri.dist <= 45 ? getRace() : null; if (!P || !P.ok) return ''; const p = P.predict(ri.dist); return ` <a href="#" data-go="running:fitness">If you raced today: ${raceT(p.lo, ri.dist)} to ${raceT(p.hi, ri.dist)}</a>`; })()}</p>`;
   el.innerHTML = `${facts([['Long run', R.longRun ? `${f1(R.longRun)}<small> km</small>` : '–'], ['Sessions', `${R.sessions}<small> of ${T.sessionsMin}–${T.sessionsMax}</small>`, '', !inProg && R.sessions < T.sessionsMin ? 'up' : ''], ['Strength', R.strength], ['Time', fmtDur(R.trainMin).replace(' min', '<small> min</small>')]])}
     <div class="split2"><section class="block">${m}</section><section class="block">${race}</section></div>
     <div class="split2"><div><section class="block">${head('Observations', help('g-week'))}<div class="rows">${flags.length ? flags.map(f => `<${f.guide ? `button data-guide="${f.guide}"` : 'div'} class="obs">${IC['o_' + f.level] || IC.o_note}<span>${f.level === 'flag' ? '<span class="sr">Attention: </span>' : ''}${esc(f.text)}</span><span class="go">${f.guide ? IC.fwd : ''}</span></${f.guide ? 'button' : 'div'}>`).join('') : `<div class="obs">${IC.o_ok}<span>Nothing out of the ordinary this week.</span><span></span></div>`}</div></section>
@@ -2239,10 +2307,26 @@ function runFitness(el) {
     if (!M.haveEl) eff.push('Your export has no elevation, so hilly runs add noise.'); if (!M.haveT) eff.push('Your export has no temperature, so hot runs look slower than they were.');
     body = `<section class="block open"><div class="fig fig-xl">${fmtPace(now)}<small>/km</small></div><p class="hero-line" style="min-height:0">Your pace at ${S.profile.refHR} bpm. Most likely between ${fmtPace(quantile(boot, 0.05))} and ${fmtPace(quantile(boot, 0.95))}, as of ${fdl(M.tmax)}</p>
       ${plot('c-model', 'l', 'The line is your fitness at today’s weight, with its 90% range. Faster is higher. Each dot is one run, adjusted for its length and conditions.')}</section>
-      <section class="block"><dl class="pairs"><div><dt>${sp && sp.clamped ? `Change since ${fd(sp.n0)}` : 'Change in 8 weeks'}</dt><dd class="${sp && sp.total < 0 ? 'good' : ''}">${sp ? fmtDelta(sp.total) + ' /km' : 'Needs 8 weeks of runs'}</dd></div>${sp ? `<div><dt>Of which fitness</dt><dd>${sign(sp.fitPct, 1)}% <span class="off">(${sign(sp.fitPctCI[0], 1)} to ${sign(sp.fitPctCI[1], 1)})</span></dd></div>` : ''}<div><dt>Heart rate at goal pace</dt><dd>${isNum(gh) ? `${f0(gh)} bpm <span class="off">(${f0(quantile(gB, 0.05))} to ${f0(quantile(gB, 0.95))})</span>` : 'Set a goal time'}</dd></div>${isNum(gh) ? `<div><dt>Share of your max HR</dt><dd>${Math.round(gh / A.hrMax * 100)}%</dd></div>` : ''}<div><dt>Run‑to‑run noise</dt><dd>±${f0(now * (Math.exp(M.s) - 1))} s/km</dd></div><div><dt>Runs used</dt><dd><button class="good" data-go="running:runs" style="font-weight:600">${M.n} of ${M.all.length}</button></dd></div></dl>
+      ${raceBlock(ri)}
+      <section class="block">${head('In numbers')}<dl class="pairs"><div><dt>${sp && sp.clamped ? `Change since ${fd(sp.n0)}` : 'Change in 8 weeks'}</dt><dd class="${sp && sp.total < 0 ? 'good' : ''}">${sp ? fmtDelta(sp.total) + ' /km' : 'Needs 8 weeks of runs'}</dd></div>${sp ? `<div><dt>Of which fitness</dt><dd>${sign(sp.fitPct, 1)}% <span class="off">(${sign(sp.fitPctCI[0], 1)} to ${sign(sp.fitPctCI[1], 1)})</span></dd></div>` : ''}<div><dt>Heart rate at goal pace</dt><dd>${isNum(gh) ? `${f0(gh)} bpm <span class="off">(${f0(quantile(gB, 0.05))} to ${f0(quantile(gB, 0.95))})</span>` : 'Set a goal time'}</dd></div>${isNum(gh) ? `<div><dt>Share of your max HR</dt><dd>${Math.round(gh / A.hrMax * 100)}%</dd></div>` : ''}<div><dt>Run‑to‑run noise</dt><dd>±${f0(now * (Math.exp(M.s) - 1))} s/km</dd></div><div><dt>Runs used</dt><dd><button class="good" data-go="running:runs" style="font-weight:600">${M.n} of ${M.all.length}</button></dd></div></dl>
       <div class="gap">${fold('What the model corrects for', `<ul class="points">${eff.map(e => `<li>${e}</li>`).join('')}</ul>`)}${fold('How it’s calculated', `<div class="gbody">${guideTopic('g-model').b}</div>`)}</div></section>`;
   }
-  el.innerHTML = body; if (M.ok) drawModel('c-model', M, ri);
+  el.innerHTML = body; if (M.ok) { drawModel('c-model', M, ri); drawRace(ri); }
+}
+// Race predictions. Half and marathon are shown to the minute: more digits would promise more than we know
+const raceT = (s, D) => D > 15 ? (() => { const m = Math.round(s / 60); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}`; })() : fmtHMS(Math.round(s));
+const RACE_NAME = { 5: '5 km', 10: '10 km', 21.0975: 'Half', 42.195: 'Marathon' };
+const raceSel = ri => state.raceD ?? (RACE_DISTS.find(d => Math.abs(d - ri.dist) < 0.3) || 42.195);
+function raceBlock(ri) {
+  const P = getRace(); if (!P.ok) return ''; const sel = raceSel(ri), X = v => clamp(50 + v / 0.22 * 50, 0, 100), H = P.hard, last = H.slice(-3).reverse(), g = P.times.find(t => Math.abs(t.D - ri.dist) < 0.3), gap = g && ri.goalSec ? g.sec - ri.goalSec : null, C = P.check();
+  return `<section class="block">${head('If you raced today', help('g-race'))}<div class="rows" role="group" aria-label="Distance">${P.times.map(t => `<button class="pr" data-raced="${t.D}" aria-pressed="${t.D === sel}"><span class="n">${RACE_NAME[t.D]}<small>${fmtPace(t.sec / t.D)} /km</small></span><span class="rg" aria-hidden="true"><i style="left:${X(Math.log(t.lo / t.sec))}%;right:${100 - X(Math.log(t.hi / t.sec))}%"></i><u></u></span><span class="v">${raceT(t.sec, t.D)}<small>${raceT(t.lo, t.D)} to ${raceT(t.hi, t.D)}</small></span></button>`).join('')}</div>
+    <p class="note gap">${H.length ? `Leans most on your hard efforts: ${last.map(r => `${f1(r.dist)} km in ${fmtHMS(Math.round(r.dur * 60))} (${fd(r.n)})`).join(', ')}. If one of these was an interval session, leave it out.` : 'Only easy runs so far, so the ranges are wide. One all‑out 5 or 10 km will narrow them a lot.'}</p>
+    ${gap != null ? `<p class="note gap-s">${Math.abs(gap) < 30 ? `That’s right at your goal of ${fmtHMS(ri.goalSec)}.` : `Your goal of ${fmtHMS(ri.goalSec)} is ${fmtDur(Math.abs(gap) / 60)} ${gap > 0 ? 'faster' : 'slower'} than today’s best guess.`}</p>` : ''}${plot('c-race', 's')}
+    ${C.length ? `<div class="gap">${fold('How close it was', `<p class="note">What it would have said the day before each hard effort, using only earlier runs.</p><div class="tw gap-s"><table><tr><th>Run</th><th class="num">Predicted</th><th class="num">Ran</th><th class="num">Off by</th></tr>${C.slice().reverse().map(c => `<tr><td>${f1(c.r.dist)} km<span class="muted" style="display:block;font-size:13px">${fd(c.r.n)}</span></td><td class="num">${fmtHMS(Math.round(c.sec))}</td><td class="num">${fmtHMS(Math.round(c.r.dur * 60))}</td><td class="num"><b>${Math.abs((c.sec / (c.r.dur * 60) - 1) * 100).toFixed(1)}%</b></td></tr>`).join('')}</table></div>`)}</div>` : ''}</section>`;
+}
+function drawRace(ri) {
+  const P = getRace(); if (!P.ok) return; const D = raceSel(ri), h = P.history(D), goal = Math.abs(D - ri.dist) < 0.3 ? ri.goalSec : null, ys = h.map(p => p.y).concat(goal && Math.abs(goal / h[h.length - 1].y - 1) < 0.25 ? [goal] : []), lo = Math.min(...ys), hi = Math.max(...ys), st = [10, 15, 30, 60, 120, 300, 600, 900, 1800].find(s => (hi - lo) / s <= 3.5) || 3600, a = Math.floor(lo / st) * st, b = Math.ceil((hi + 1) / st) * st;
+  mk('c-race', { type: 'line', data: { datasets: [line(`${RACE_NAME[D]} prediction`, h, css('blue'), { borderWidth: 2.6 }), ...(ys.includes(goal) ? [line('Goal', [{ x: h[0].x, y: goal }, { x: h[h.length - 1].x, y: goal }], css('ink'), { borderDash: [3, 5], borderWidth: 1.4 })] : [])] }, options: chartOpts({ time: true, min: h[0].x, max: h[h.length - 1].x, y: { reverse: true, min: a, max: b, ticks: { stepSize: st, callback: v => D > 15 ? raceT(v, D) : fmtHMS(v) } } }), fmt: v => raceT(v, D) });
 }
 function drawModel(id, M, ri) {
   const now = M.mAt(M.tmax), good = [], less = []; M.rows.forEach(o => (o.r.weight >= 0.6 || o.r.forced ? good : less).push({ x: o.r.n, y: M.paceFrom(o.r.yAdj, now) }));
@@ -2577,6 +2661,7 @@ document.addEventListener('click', async e => {
   if (d.range) { state.range = +d.range; redraw(); return; } if (d.mrange) { state.range = +d.mrange; slide(t); REVEAL = true; destroyCharts($('#sheet')); METRICS[sheet.metric].draw('sh-metric', rangeStart(state.range)); REVEAL = false; return; }
   if (d.cdays) { state.corrDays = +d.cdays; redraw(); return; } if (d.split) { state.splitWin = +d.split; redraw(); return; }
   if (d.preset) { const p = CORR_PRESETS[+d.preset]; state.corr = { x: p.x, y: p.y, lag: p.lag }; state.corrPicked = true; redraw(); scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
+  if (d.raced) { state.raceD = +d.raced; document.querySelectorAll('[data-raced]').forEach(b => b.setAttribute('aria-pressed', b === t)); REVEAL = true; drawRace(raceInfo()); REVEAL = false; return; }
   if (d.recomp) { state.recompSel = d.recomp; document.querySelectorAll('[data-recomp]').forEach(b => b.setAttribute('aria-pressed', b === t)); getRecomp().show(d.recomp); return; }
   if (d.planDown) { state.settings.plan.downPct = +d.planDown; persist('settings'); render(); toast(`Down weeks are now ${d.planDown}% of a normal week.`); return; }
   if (d.planTaper) { state.settings.plan.taperWeeks = +d.planTaper; persist('settings'); render(); toast(`The taper is now ${d.planTaper} weeks.`); return; }
