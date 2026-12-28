@@ -473,7 +473,7 @@ function gcvScore(fit, n, p) { // GCV = n·Σw e² / (n − tr(H))²
    (HR reserve ∝ oxygen uptake; energy cost per km ∝ body mass).
    y = f(date) + β_duration·ln(min/60) [+ β_climb·m/km] [+ β_temp·(°C−15)] + noise,
    fitted robustly (Huber) with a smooth f and bootstrap uncertainty. */
-// Stable key for a run, used for the "count fully" choice
+// Stable key for a run, used for the "count fully" and "exclude" choices
 const runKey = r => `${r.d}|${Math.round((r.dur || 0) * 10)}|${r.dist ?? ''}`;
 function fitFitness(A, S, opt = {}) {
   const gamma = opt.gamma ?? S.model.gamma, hr0 = A.hrRest, href = S.profile.refHR, hmax = A.hrMax;
@@ -481,7 +481,8 @@ function fitFitness(A, S, opt = {}) {
   const all = A.workouts.filter(w => w.c === 'Run');
   const why = r => { if (r.in) return 'indoor/treadmill'; if (!r.dist || r.dist < 3) return 'under 3 km'; if (r.dur < 15) return 'under 15 min'; if (!r.hr) return 'no heart rate'; if (r.hr < hr0 + 25) return 'HR too low'; if (r.hr > 0.97 * hmax) return 'HR near max'; const p = r.dur * 60 / r.dist; if (p < 150 || p > 720) return 'implausible pace'; return null; };
   const used = [];
-  for (const r of all) { r.exclude = why(r); if (!r.exclude) used.push(r); }
+  const excl = opt.excl || new Set();
+  for (const r of all) { r.exclude = excl.has(runKey(r)) ? 'excluded by you' : why(r); if (!r.exclude) used.push(r); }
   if (used.length < 10) return { ok: false, reason: `Needs at least 10 qualifying runs with heart rate (have ${used.length}).`, used, all };
   const tmin = used[0].n, tmax = used[used.length - 1].n;
   if (tmax - tmin < 28) return { ok: false, reason: 'Needs at least 4 weeks of qualifying runs.', used, all };
@@ -1472,7 +1473,8 @@ const GUIDE = [
       <p><b>Body weight for each run</b> comes from your smoothed scale trend. Before your first weigh‑in it is interpolated from your profile weight on the date you entered it, so weight you lost before the scale isn’t counted as fitness. After your latest weigh‑in it is held at the last value.</p>
       <p><b>Starting assumptions:</b> the effects of run length, hills and heat begin from physiological priors (about −3% speed per e‑fold of duration, −0.3% per m/km of climb, −0.2% per °C above 15) and are then updated by your data. This matters because long runs and fitness both increase through a training block. Without priors, the model can’t tell them apart and may credit longer runs’ extra heart rate drift to lower fitness, or the reverse. In tests on 40 simulated athletes, 8‑week fitness changes were estimated within about ±0.7 percentage points, and the 90% ranges contained the true value 90% of the time.</p>
       <p><b>Heart rate per run:</b> normally taken from the average stored with the workout. Some apps store only the individual heart‑rate samples. Then the dashboard calculates the average itself from the samples recorded during the run: time‑weighted, so irregular sampling doesn’t skew it, and only if the samples cover at least half the run. Such runs are marked * in the Runs table. If the same run was recorded twice, the records are combined, and a stored average beats a calculated one.</p>
-      <p><b>“Less weight” runs:</b> a run that doesn’t fit the pattern of your other runs (much faster or slower than expected for its heart rate) automatically gets less influence on the fitness curve. That isn’t a judgement that the run was wrong; it usually means hills, intervals, heat, wind, stops or tired legs that the model can’t see. The Runs table shows how far off each one was. If a run was a normal, representative effort, press <b>count fully</b> and the model refits with that run at full weight; <b>undo</b> reverses it. Leave interval sessions, very hilly or hot runs, and runs with GPS or heart‑rate glitches on automatic.</p>
+      <p><b>Your control per run</b> (Runs table): each run with heart rate is <b>automatic</b>, <b>counted fully</b> or <b>excluded</b>.</p>
+      <ul><li><b>Automatic:</b> a run that doesn’t fit the pattern of your other runs (much faster or slower than expected for its heart rate) gets <b>less weight</b>, and the table shows how far off it was. This is relative to your other runs, so it can change when the model refits; it isn’t a reliable way to spot interval sessions.</li><li><b>Count fully:</b> for a normal, representative run that just looked off. The model refits with that run at full weight.</li><li><b>Exclude:</b> for intervals, very hilly or hot runs, runs with many stops, and heart‑rate or GPS glitches. Their average pace and heart rate don’t reflect steady aerobic fitness (heart rate lags behind fast reps, and averages mix warm‑up, reps and recovery). Excluded runs still count for km, sessions, training load and the fitness and fatigue chart; they only stay out of this model.</li><li><b>Undo / include</b> returns a run to automatic. Your choices are saved and included in backups.</li></ul>
       <p><b>Runs it skips:</b> indoor/treadmill, under 3 km or 15 minutes, no heart rate, average HR within 25 bpm of resting or above 97% of max, and implausible paces. The Runs table shows which runs were used and why others weren’t.</p>
       <p><b>Reading the chart:</b> the pink line is fitness alone (everything rescaled to today’s weight). The dashed line is what the model says you’d actually have run then, at your weight on that date. Grey dots are individual runs after standardisation; × marks down‑weighted outliers.</p>
       <p><b>Limits:</b> it’s only as good as the HR data. Wrist HR spikes, or runs where you stopped a lot, add noise. Expect the model to need 10+ qualifying runs over 4+ weeks before it appears, and 2–3 months before trends are trustworthy.</p>` },
@@ -1634,7 +1636,7 @@ function mergeSettings(s) { const d = clone(DEFAULT_SETTINGS); if (!s) return d;
 const state = {
   health: load(LS.health, null),
   withings: load(LS.withings, null),
-  logs: (() => { const l = load(LS.logs, {}) || {}; return { lifts: l.lifts || [], body: l.body || [], vo2: l.vo2 || [], fullRuns: l.fullRuns || [] }; })(),
+  logs: (() => { const l = load(LS.logs, {}) || {}; return { lifts: l.lifts || [], body: l.body || [], vo2: l.vo2 || [], fullRuns: l.fullRuns || [], exclRuns: l.exclRuns || [] }; })(),
   settings: mergeSettings(load(LS.settings, null)),
   goals: load(LS.goals, {}),
   tab: 'week', weekOffset: [1, 2].includes(new Date().getDay()) ? 1 : 0, range: 180, corrDays: 9999, corr: { x: 'sleep', y: 'hrv', lag: 0 }, detrend: true, liftEx: null, splitWin: 56, healthUnsaved: false
@@ -1642,12 +1644,22 @@ const state = {
 let A = null, MODEL = null, MODEL_KEY = '', RECOMP = null, RECOMP_KEY = '';
 function getRecomp() { const k = A.stamp + '|' + (state.withings ? state.withings.importedAt : 0); if (k !== RECOMP_KEY) { RECOMP = recompMonths(A); RECOMP_KEY = k; } return RECOMP; }
 const OUTCOMES = [['recomp', 'Fat down, muscle up', 'accent'], ['loseBoth', 'Both down', 'c-fat'], ['gainBoth', 'Both up', 'c-hrv'], ['opposite', 'Fat up, muscle down', 'flag']];
+// Aerobic fitness model: per-run state and controls (automatic / counted fully / excluded by you)
+function runState(r) {
+  const k = esc(runKey(r)), btn = (act, label, title) => `<button class="btn sm ghost" data-${act}="${k}" title="${title}">${label}</button>`;
+  if (r.exclude === 'excluded by you') return `${chip('excluded')} ${btn('exclrun', 'include', 'Use this run in the fitness model again')}`;
+  if (r.exclude) return `<span class="muted">${esc(r.exclude)}</span>`;
+  const excl = btn('exclrun', 'exclude', 'Leave this run out of the fitness model (e.g. intervals, very hilly, HR or GPS glitch)');
+  if (r.forced) return `${chip('counted fully', 'good')} ${btn('fullrun', 'undo', 'Let the model weigh this run automatically again')} ${excl}`;
+  if (r.weight != null && r.weight < 0.6) return `${chip('less weight', 'up')} <span class="muted" style="font-size:12px">${isNum(r.resid) ? `${Math.abs(Math.round((Math.exp(r.resid) - 1) * 100))}% ${r.resid > 0 ? 'faster' : 'slower'} than expected` : ''}</span> ${btn('fullrun', 'count fully', 'This was a normal, representative run: count it with full weight')} ${excl}`;
+  return r.exclude === null ? `${chip('yes', 'good')} ${excl}` : '';
+}
 function recompVerdict(p, lab) { const m = lab === 'Lean' ? 'lean mass' : 'muscle'; if (p.recomp >= 0.7) return ['Likely recomposition', 'good']; if (p.recomp >= 0.5) return ['Probably recomposition', 'good']; if (p.opposite >= 0.5) return [`Probably fat up, ${m} down`, 'bad']; if (p.loseBoth >= 0.5) return [`Probably losing fat and ${m}`, 'up']; if (p.gainBoth >= 0.5) return [`Probably gaining fat and ${m}`, 'up']; return ['Unclear: no outcome above 50%', '']; }
 function outcomeBar(p, lab) { return `<div class="ob">${OUTCOMES.map(([k, l, col]) => `<div class="ob-seg${col === 'accent' ? ' acc' : ''}" style="flex:${Math.max(p[k], 0.0001)};background:var(--${col})" title="${l.replace('muscle', lab === 'Lean' ? 'lean' : 'muscle')}: ${Math.round(p[k] * 100)}%">${p[k] >= 0.12 ? Math.round(p[k] * 100) + '%' : ''}</div>`).join('')}</div><div class="ob-legend">${OUTCOMES.map(([k, l, col]) => `<span><i style="background:var(--${col})"></i>${l.replace('muscle', lab === 'Lean' ? 'lean' : 'muscle')} ${Math.round(p[k] * 100)}%</span>`).join('')}</div>`; }
 function recompute() {
   A = prepare(state);
-  const key = (state.health ? state.health.importedAt : 0) + '|' + (state.withings ? state.withings.importedAt : 0) + '|' + JSON.stringify(state.settings.profile) + '|' + state.settings.model.gamma + '|' + (state.settings.data.from || '') + '|' + state.logs.fullRuns.join(',');
-  if (key !== MODEL_KEY) { MODEL = fitFitness(A, state.settings, { full: new Set(state.logs.fullRuns) }); MODEL_KEY = key; }
+  const key = (state.health ? state.health.importedAt : 0) + '|' + (state.withings ? state.withings.importedAt : 0) + '|' + JSON.stringify(state.settings.profile) + '|' + state.settings.model.gamma + '|' + (state.settings.data.from || '') + '|' + state.logs.fullRuns.join(',') + '|' + state.logs.exclRuns.join(',');
+  if (key !== MODEL_KEY) { MODEL = fitFitness(A, state.settings, { full: new Set(state.logs.fullRuns), excl: new Set(state.logs.exclRuns) }); MODEL_KEY = key; }
   else if (MODEL && MODEL.all) { const byKey = new Map(MODEL.all.map(r => [r.d + '|' + r.dur + '|' + r.dist, r])); A.runs.forEach(r => { const m = byKey.get(r.d + '|' + r.dur + '|' + r.dist); if (m) { r.exclude = m.exclude; r.stdPace = m.stdPace; r.weight = m.weight; r.resid = m.resid; r.forced = m.forced; } }); }
 }
 const persist = k => { if (!save(LS[k], state[k]) && (k === 'health' || k === 'withings')) state.healthUnsaved = true; };
@@ -1874,7 +1886,7 @@ function renderRunning(v) {
     <div class="card"><h3>Fitness and fatigue ${info('g-load')}</h3><div class="chart"><canvas id="c-ctl"></canvas></div></div>
   </section>
   <section class="card"><h3>Runs</h3>${A.runs.length ? `<div class="scroll" style="max-height:420px;overflow-y:auto"><table><tr><th>Date</th><th class="num">km</th><th class="num">Time</th><th class="num">Pace</th><th class="num">HR</th><th class="num">Std. pace @${S.profile.refHR}</th><th>In model</th></tr>
-    ${A.runs.slice().reverse().slice(0, 60).map(r => `<tr><td>${fd(r.n, { day: 'numeric', month: 'short', year: '2-digit' })}</td><td class="num">${f1(r.dist)}</td><td class="num">${fmtDur(r.dur)}</td><td class="num">${fmtPace(r.pace)}</td><td class="num">${r.hr || ''}${r.hs ? '<span class="muted" title="Average calculated from heart-rate samples recorded during the run">*</span>' : ''}</td><td class="num">${r.stdPace && !r.exclude ? fmtPace(r.stdPace) : ''}</td><td>${r.exclude ? `<span class="muted">${esc(r.exclude)}</span>` : r.forced ? `${chip('counted fully', 'good')} <button class="btn sm ghost" data-fullrun="${esc(runKey(r))}" title="Let the model weigh this run automatically again">undo</button>` : r.weight != null && r.weight < 0.6 ? `${chip('less weight', 'up')} <span class="muted" style="font-size:12px">${isNum(r.resid) ? `${Math.abs(Math.round((Math.exp(r.resid) - 1) * 100))}% ${r.resid > 0 ? 'faster' : 'slower'} than expected` : ''}</span> <button class="btn sm ghost" data-fullrun="${esc(runKey(r))}" title="This was a normal, representative run: count it with full weight">count fully</button>` : r.exclude === null ? chip('yes', 'good') : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">No runs found.</div>'}</section>`;
+    ${A.runs.slice().reverse().slice(0, 60).map(r => `<tr><td>${fd(r.n, { day: 'numeric', month: 'short', year: '2-digit' })}</td><td class="num">${f1(r.dist)}</td><td class="num">${fmtDur(r.dur)}</td><td class="num">${fmtPace(r.pace)}</td><td class="num">${r.hr || ''}${r.hs ? '<span class="muted" title="Average calculated from heart-rate samples recorded during the run">*</span>' : ''}</td><td class="num">${r.stdPace && !r.exclude ? fmtPace(r.stdPace) : ''}</td><td>${runState(r)}</td></tr>`).join('')}</table></div>` : '<div class="empty">No runs found.</div>'}</section>`;
   const c = css('accent');
   mk('c-goals', { type: 'bar', data: { labels: months.map(m => monthName(m).replace(' 20', ' ’')), datasets: [{ label: 'Actual', data: months.map(m => acts[m] ? +acts[m].toFixed(1) : null), backgroundColor: c, borderRadius: 4 }, { type: 'line', label: 'Goal', data: months.map(m => state.goals[m] ?? null), borderColor: css('ink'), backgroundColor: css('ink'), pointRadius: 3, borderWidth: 1.5, borderDash: [4, 3], spanGaps: true }] }, options: baseOpts() });
   const ws = weekStartOf(A.end), L = [], K = [], LR = [];
@@ -2384,7 +2396,8 @@ document.addEventListener('click', e => {
   if (d.dist) { setDistance(+d.dist); return; }
   if (d.gamma) { state.settings.model.gamma = +d.gamma; persist('settings'); render(); toast('Model refitted with γ = ' + d.gamma + '.'); return; }
   if (d.maxex) { state.maxEx = d.maxex; document.querySelectorAll('[data-maxex]').forEach(b => b.classList.toggle('on', b.dataset.maxex === d.maxex)); return; }
-  if (d.fullrun) { const k = d.fullrun, L = state.logs.fullRuns, on = !L.includes(k); state.logs.fullRuns = on ? L.concat(k) : L.filter(x => x !== k); persist('logs'); render(); toast(on ? 'Run counted with full weight. Model refitted.' : 'Run weighed automatically again.'); return; }
+  if (d.fullrun) { const k = d.fullrun, L = state.logs.fullRuns, on = !L.includes(k); state.logs.fullRuns = on ? L.concat(k) : L.filter(x => x !== k); if (on) state.logs.exclRuns = state.logs.exclRuns.filter(x => x !== k); persist('logs'); render(); toast(on ? 'Run counted with full weight. Model refitted.' : 'Run weighed automatically again.'); return; }
+  if (d.exclrun) { const k = d.exclrun, L = state.logs.exclRuns, on = !L.includes(k); state.logs.exclRuns = on ? L.concat(k) : L.filter(x => x !== k); if (on) state.logs.fullRuns = state.logs.fullRuns.filter(x => x !== k); persist('logs'); render(); toast(on ? 'Run left out of the fitness model. It still counts for km and training load.' : 'Run used in the fitness model again.'); return; }
   if (d.delVo2) { state.logs.vo2 = state.logs.vo2.filter(e => String(e.id) !== d.delVo2); persist('logs'); render(); toast('VO₂ max entry deleted.'); return; }
   if (d.delBc) { state.logs.body = state.logs.body.filter(b => String(b.id) !== d.delBc); persist('logs'); render(); toast('Body check deleted.'); return; }
   if (d.delLift) { state.logs.lifts = state.logs.lifts.filter(l => String(l.id) !== d.delLift); persist('logs'); render(); toast('Lift deleted.'); return; }
@@ -2437,7 +2450,7 @@ document.addEventListener('change', async e => {
     const f = t.files[0]; t.value = ''; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (d.app !== 'road-to-warsaw') throw new Error('Not a backup from this app.');
       if (!confirm('Replace current lifts, goals and settings with this backup?')) return;
-      state.settings = mergeSettings(d.settings); state.logs = { lifts: (d.logs && d.logs.lifts) || [], body: (d.logs && d.logs.body) || [], vo2: (d.logs && d.logs.vo2) || [], fullRuns: (d.logs && d.logs.fullRuns) || [] }; state.goals = d.goals || {}; if (d.health) state.health = d.health; if (d.withings) state.withings = d.withings;
+      state.settings = mergeSettings(d.settings); state.logs = { lifts: (d.logs && d.logs.lifts) || [], body: (d.logs && d.logs.body) || [], vo2: (d.logs && d.logs.vo2) || [], fullRuns: (d.logs && d.logs.fullRuns) || [], exclRuns: (d.logs && d.logs.exclRuns) || [] }; state.goals = d.goals || {}; if (d.health) state.health = d.health; if (d.withings) state.withings = d.withings;
       ['settings', 'logs', 'goals'].forEach(persist); if (d.health) persist('health'); if (d.withings) persist('withings'); render(); toast('Backup restored.');
     } catch (err) { alert('Restore failed: ' + err.message); }
     return;
