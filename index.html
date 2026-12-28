@@ -441,7 +441,7 @@ function quadrants(mx, sx, my, sy, r) {
    y_i = f(t_i) + z_i·β + ε_i, f piecewise-linear with knots every `step` days,
    smoothness penalty on second differences, λ chosen by generalized cross-validation. */
 function hatBasis(t, knots) { const K = knots.length, b = new Array(K).fill(0); if (t <= knots[0]) { b[0] = 1; return b; } if (t >= knots[K - 1]) { b[K - 1] = 1; return b; } let k = 0; while (knots[k + 1] < t) k++; const w = (t - knots[k]) / (knots[k + 1] - knots[k]); b[k] = 1 - w; b[k + 1] = w; return b; }
-function psplineFit(X, y, K, lambda, w0, iters = 12, prior = null) {
+function psplineFit(X, y, K, lambda, w0, iters = 12, prior = null, force = null) {
   const n = y.length, p = X[0].length; let w = w0 ? w0.slice() : new Array(n).fill(1), beta = null, s = null;
   for (let it = 0; it < iters; it++) {
     const M = Array.from({ length: p }, () => new Array(p).fill(0)), r = new Array(p).fill(0);
@@ -453,7 +453,7 @@ function psplineFit(X, y, K, lambda, w0, iters = 12, prior = null) {
     beta = solve(M, r); if (!beta) return null;
     const res = y.map((yi, i) => yi - X[i].reduce((s, x, a) => s + x * beta[a], 0));
     s = Math.max(robustSd(res) || 0.01, 0.003);
-    const nw = res.map(e => Math.min(1, 1.345 * s / Math.max(Math.abs(e), 1e-9)));
+    const nw = res.map((e, i) => force && force[i] ? 1 : Math.min(1, 1.345 * s / Math.max(Math.abs(e), 1e-9)));
     const delta = nw.reduce((m, v, i) => Math.max(m, Math.abs(v - w[i])), 0); w = nw;
     if (it === iters - 1 || delta < 1e-4) {
       return { beta, w, s, res, M, XtWX };
@@ -473,6 +473,8 @@ function gcvScore(fit, n, p) { // GCV = n·Σw e² / (n − tr(H))²
    (HR reserve ∝ oxygen uptake; energy cost per km ∝ body mass).
    y = f(date) + β_duration·ln(min/60) [+ β_climb·m/km] [+ β_temp·(°C−15)] + noise,
    fitted robustly (Huber) with a smooth f and bootstrap uncertainty. */
+// Stable key for a run, used for the "count fully" choice
+const runKey = r => `${r.d}|${Math.round((r.dur || 0) * 10)}|${r.dist ?? ''}`;
 function fitFitness(A, S, opt = {}) {
   const gamma = opt.gamma ?? S.model.gamma, hr0 = A.hrRest, href = S.profile.refHR, hmax = A.hrMax;
   const mref = isNum(A.trendFill && A.trendFill[A.N - 1]) ? A.trendFill[A.N - 1] : S.profile.weight;
@@ -498,12 +500,13 @@ function fitFitness(A, S, opt = {}) {
   const pr = [[-0.03, 0.015]]; if (haveEl) pr.push([-0.003, 0.003]); if (haveT) pr.push([-0.002, 0.003]);
   const knots = Array.from({ length: K }, (_, k) => tmin + (tmax - tmin) * k / (K - 1));
   const X = rows.map(o => hatBasis(o.r.n, knots).concat(o.z)), Y = rows.map(o => o.y), n = Y.length, p = X[0].length;
+  const full = opt.full || new Set(), F = rows.map(o => full.has(runKey(o.r)));
   // λ by GCV
-  const s0 = (psplineFit(X, Y, K, 30) || { s: 0.03 }).s, prior = { mu: pr.map(q => q[0]), tau: pr.map(q => Math.pow(s0 / q[1], 2)) };
-  const init = psplineFit(X, Y, K, 30, null, 12, prior); if (!init) return { ok: false, reason: 'Model could not be fitted.', used, all };
+  const s0 = (psplineFit(X, Y, K, 30, null, 12, null, F) || { s: 0.03 }).s, prior = { mu: pr.map(q => q[0]), tau: pr.map(q => Math.pow(s0 / q[1], 2)) };
+  const init = psplineFit(X, Y, K, 30, null, 12, prior, F); if (!init) return { ok: false, reason: 'Model could not be fitted.', used, all };
   let best = null;
-  for (const lam of [1, 3, 10, 30, 100, 300, 1000, 3000]) { const f = psplineFit(X, Y, K, lam, init.w, 8, prior); if (!f) continue; const g = gcvScore(f, n, p); if (!best || g.gcv < best.g.gcv) best = { lam, f, g }; }
-  const fit = psplineFit(X, Y, K, best.lam, best.f.w, 15, prior) || best.f;
+  for (const lam of [1, 3, 10, 30, 100, 300, 1000, 3000]) { const f = psplineFit(X, Y, K, lam, init.w, 8, prior, F); if (!f) continue; const g = gcvScore(f, n, p); if (!best || g.gcv < best.g.gcv) best = { lam, f, g }; }
+  const fit = psplineFit(X, Y, K, best.lam, best.f.w, 15, prior, F) || best.f;
   const fAt = (beta, t) => hatBasis(t, knots).reduce((s, b, k) => s + b * beta[k], 0);
   // Bootstrap
   const B = opt.boot ?? 150, R = rng(12345 + n), grid = [];
@@ -511,10 +514,10 @@ function fitFitness(A, S, opt = {}) {
   const boots = [];
   for (let b = 0; b < B; b++) {
     const idx = Array.from({ length: n }, () => Math.floor(R() * n));
-    const Xb = idx.map(i => X[i]), Yb = idx.map(i => Y[i]), wb = idx.map(i => fit.w[i]);
+    const Xb = idx.map(i => X[i]), Yb = idx.map(i => Y[i]), wb = idx.map(i => fit.w[i]), Fb = idx.map(i => F[i]);
     let lamB = best.lam;
-    if (opt.bootLambda !== false) { let bg = Infinity; for (const lam of [1, 10, 100, 1000, 3000]) { const fb = psplineFit(Xb, Yb, K, lam, wb, 4, prior); if (!fb) continue; const g = gcvScore(fb, n, p).gcv; if (g < bg) { bg = g; lamB = lam; } } }
-    const f = psplineFit(Xb, Yb, K, lamB, wb, 5, prior);
+    if (opt.bootLambda !== false) { let bg = Infinity; for (const lam of [1, 10, 100, 1000, 3000]) { const fb = psplineFit(Xb, Yb, K, lam, wb, 4, prior, Fb); if (!fb) continue; const g = gcvScore(fb, n, p).gcv; if (g < bg) { bg = g; lamB = lam; } } }
+    const f = psplineFit(Xb, Yb, K, lamB, wb, 5, prior, Fb);
     if (f) boots.push(f.beta);
   }
   const fGrid = grid.map(t => fAt(fit.beta, t));
@@ -530,7 +533,7 @@ function fitFitness(A, S, opt = {}) {
     hrAtPace(t, m, paceSec) { const ratio = (1000 / paceSec) * Math.pow(m / mref, gamma) / Math.exp(this.f(t)); return hr0 + ratio * (href - hr0); },
     hrAtPaceBoot(t, m, paceSec) { return this.fBoot(t).map(fv => hr0 + (1000 / paceSec) * Math.pow(m / mref, gamma) / Math.exp(fv) * (href - hr0)); }
   };
-  rows.forEach((o, i) => { o.r.yAdj = o.y - o.z.reduce((s, z, j) => s + z * betaZ[j], 0); o.r.stdPace = 1000 / Math.exp(o.r.yAdj); o.r.weight = fit.w[i]; });
+  rows.forEach((o, i) => { o.r.yAdj = o.y - o.z.reduce((s, z, j) => s + z * betaZ[j], 0); o.r.stdPace = 1000 / Math.exp(o.r.yAdj); o.r.weight = fit.w[i]; o.r.resid = fit.res[i]; o.r.forced = F[i]; });
   return M;
 }
 /* Split pace change between two dates into fitness and weight contributions (sequential decomposition). */
@@ -716,7 +719,8 @@ function buildModel(raw) {
   const out = []; const score = x => (x.avgHR ? 2 : 0) + (x.dist ? 1 : 0) + x.dur / 1000;
   for (const w of ws) {
     w.cat = catOf(w.type); const p = out[out.length - 1];
-    if (p && Math.abs(w.start - p.start) < 15 * 6e4 && p.cat === w.cat) { const keep = score(w) > score(p) ? w : p, other = keep === w ? p : w;
+    const ov = p ? Math.min(w.start + w.dur * 6e4, p.start + p.dur * 6e4) - Math.max(w.start, p.start) : 0; // overlap in ms
+    if (p && Math.abs(w.start - p.start) < 15 * 6e4 && p.cat === w.cat && ov >= 0.5 * Math.min(w.dur, p.dur) * 6e4) { const keep = score(w) > score(p) ? w : p, other = keep === w ? p : w;
       if (other.avgHR && (!keep.avgHR || (keep.hrFromSamples && !other.hrFromSamples))) { keep.avgHR = other.avgHR; keep.maxHR = other.maxHR || keep.maxHR; keep.hrFromSamples = other.hrFromSamples; }
       for (const f of ['dist', 'kcal', 'el', 'tc']) if (!isNum(keep[f]) && isNum(other[f])) keep[f] = other[f];
       out[out.length - 1] = keep; }
@@ -735,7 +739,10 @@ function buildModel(raw) {
 const groupOf = m => m === 'deep' || m === 'rem' ? 'sleep' : m;
 function sameWorkout(a, b) {
   if (a.c !== b.c) return false;
-  if (a.s != null && b.s != null) return Math.abs(a.s - b.s) <= 15;
+  if (a.s != null && b.s != null) { // same workout = overlapping in time by at least half of the shorter one (consecutive runs never overlap)
+    const ov = Math.min(a.s + (a.dur || 0), b.s + (b.dur || 0)) - Math.max(a.s, b.s);
+    return Math.abs(a.s - b.s) <= 15 && ov >= 0.5 * Math.min(a.dur || 0, b.dur || 0);
+  }
   return a.d === b.d && Math.abs((a.dur || 0) - (b.dur || 0)) <= 2 && Math.abs((a.dist || 0) - (b.dist || 0)) <= 0.2;
 }
 const richness = w => (w.hr ? (w.hs ? 3.5 : 4) : 0) + (w.dist ? 2 : 0) + (w.s != null ? 1 : 0) + (w.el != null ? 0.5 : 0);
@@ -1350,7 +1357,7 @@ const e1rm = (kg, reps) => kg * (1 + reps / 30);
 const isDip = ex => /(^|[^a-z])dips?\b/i.test(ex || '') && !/weighted/i.test(ex || '');
 
 
-if (typeof module !== 'undefined') module.exports = { fillWorkoutHR, weeklyTargets, dayInfo, addWithingsExtras, withingsNum, recompPosterior, kChange, quadrants, normCdf, bvnLower, recompMonths, recompWindow, recompErrorModel, changeErrorCorr, parseGoal, fmtHMS, riegel, phaseLengths, mergeHealth, mergeWithings, dedupeWorkouts, lastDay, firstDay, weightAt, repsAtWeight, parseWithings, demoWithings, standStatus, kRate, createParser, buildModel, prepare, weekSummary, suggestRamp, monthActuals, monthProjection, correlate, describeCorr, CORR_PRESETS, demoHealth, DEFAULT_SETTINGS, keyToNum, numToKey, weekStartOf, todayKey, combined, fitFitness, splitChange, kalmanLLT, hrvStatus, rhrStatus, weightRate };
+if (typeof module !== 'undefined') module.exports = { runKey, fillWorkoutHR, weeklyTargets, dayInfo, addWithingsExtras, withingsNum, recompPosterior, kChange, quadrants, normCdf, bvnLower, recompMonths, recompWindow, recompErrorModel, changeErrorCorr, parseGoal, fmtHMS, riegel, phaseLengths, mergeHealth, mergeWithings, dedupeWorkouts, lastDay, firstDay, weightAt, repsAtWeight, parseWithings, demoWithings, standStatus, kRate, createParser, buildModel, prepare, weekSummary, suggestRamp, monthActuals, monthProjection, correlate, describeCorr, CORR_PRESETS, demoHealth, DEFAULT_SETTINGS, keyToNum, numToKey, weekStartOf, todayKey, combined, fitFitness, splitChange, kalmanLLT, hrvStatus, rhrStatus, weightRate };
 
 /* ===== User guide ===== */
 const GUIDE = [
@@ -1395,7 +1402,7 @@ const GUIDE = [
       <ul>
         <li><b>The newest export is the truth for the dates it covers.</b> Within its date range, its values replace the stored ones. If you corrected or deleted something in the Health or Withings app, the change carries over and nothing is double‑counted.</li>
         <li><b>Older history outside that range is kept,</b> checked separately per data type (weight, sleep, steps and so on). If you switch iPhones without iCloud Health sync, or a data type disappears from Apple Health, your earlier days stay in the dashboard.</li>
-        <li><b>Workouts are matched, not duplicated.</b> A workout counts as the same one if it has the same sport and starts within 15 minutes (for older imports without start times: same day, duration within 2 minutes and distance within 0.2 km). The version with more detail (heart rate, distance, elevation) is kept. Different sports at the same time stay separate.</li>
+        <li><b>Workouts are matched, not duplicated.</b> A workout counts as the same one only if it has the same sport, starts within 15 minutes <i>and</i> overlaps in time with the other by at least half of the shorter one. A warm-up and a run straight after it are therefore always kept as two workouts. For older imports without start times: same day, duration within 2 minutes and distance within 0.2 km. The version with more detail (heart rate, distance, elevation) is kept, and gaps are filled from the other. Different sports at the same time stay separate.</li>
         <li><b>An older export imported by mistake</b> triggers a confirmation. If you go ahead, newer days are kept and only the dates that file covers are replaced.</li>
       </ul>
       <p>Importing the same file twice changes nothing. Settings & data shows the date range covered and how many imports have been merged. Demo data is always replaced, never merged.</p>` },
@@ -1465,6 +1472,7 @@ const GUIDE = [
       <p><b>Body weight for each run</b> comes from your smoothed scale trend. Before your first weigh‑in it is interpolated from your profile weight on the date you entered it, so weight you lost before the scale isn’t counted as fitness. After your latest weigh‑in it is held at the last value.</p>
       <p><b>Starting assumptions:</b> the effects of run length, hills and heat begin from physiological priors (about −3% speed per e‑fold of duration, −0.3% per m/km of climb, −0.2% per °C above 15) and are then updated by your data. This matters because long runs and fitness both increase through a training block. Without priors, the model can’t tell them apart and may credit longer runs’ extra heart rate drift to lower fitness, or the reverse. In tests on 40 simulated athletes, 8‑week fitness changes were estimated within about ±0.7 percentage points, and the 90% ranges contained the true value 90% of the time.</p>
       <p><b>Heart rate per run:</b> normally taken from the average stored with the workout. Some apps store only the individual heart‑rate samples. Then the dashboard calculates the average itself from the samples recorded during the run: time‑weighted, so irregular sampling doesn’t skew it, and only if the samples cover at least half the run. Such runs are marked * in the Runs table. If the same run was recorded twice, the records are combined, and a stored average beats a calculated one.</p>
+      <p><b>“Less weight” runs:</b> a run that doesn’t fit the pattern of your other runs (much faster or slower than expected for its heart rate) automatically gets less influence on the fitness curve. That isn’t a judgement that the run was wrong; it usually means hills, intervals, heat, wind, stops or tired legs that the model can’t see. The Runs table shows how far off each one was. If a run was a normal, representative effort, press <b>count fully</b> and the model refits with that run at full weight; <b>undo</b> reverses it. Leave interval sessions, very hilly or hot runs, and runs with GPS or heart‑rate glitches on automatic.</p>
       <p><b>Runs it skips:</b> indoor/treadmill, under 3 km or 15 minutes, no heart rate, average HR within 25 bpm of resting or above 97% of max, and implausible paces. The Runs table shows which runs were used and why others weren’t.</p>
       <p><b>Reading the chart:</b> the pink line is fitness alone (everything rescaled to today’s weight). The dashed line is what the model says you’d actually have run then, at your weight on that date. Grey dots are individual runs after standardisation; × marks down‑weighted outliers.</p>
       <p><b>Limits:</b> it’s only as good as the HR data. Wrist HR spikes, or runs where you stopped a lot, add noise. Expect the model to need 10+ qualifying runs over 4+ weeks before it appears, and 2–3 months before trends are trustworthy.</p>` },
@@ -1626,7 +1634,7 @@ function mergeSettings(s) { const d = clone(DEFAULT_SETTINGS); if (!s) return d;
 const state = {
   health: load(LS.health, null),
   withings: load(LS.withings, null),
-  logs: (() => { const l = load(LS.logs, {}) || {}; return { lifts: l.lifts || [], body: l.body || [], vo2: l.vo2 || [] }; })(),
+  logs: (() => { const l = load(LS.logs, {}) || {}; return { lifts: l.lifts || [], body: l.body || [], vo2: l.vo2 || [], fullRuns: l.fullRuns || [] }; })(),
   settings: mergeSettings(load(LS.settings, null)),
   goals: load(LS.goals, {}),
   tab: 'week', weekOffset: [1, 2].includes(new Date().getDay()) ? 1 : 0, range: 180, corrDays: 9999, corr: { x: 'sleep', y: 'hrv', lag: 0 }, detrend: true, liftEx: null, splitWin: 56, healthUnsaved: false
@@ -1638,9 +1646,9 @@ function recompVerdict(p, lab) { const m = lab === 'Lean' ? 'lean mass' : 'muscl
 function outcomeBar(p, lab) { return `<div class="ob">${OUTCOMES.map(([k, l, col]) => `<div class="ob-seg${col === 'accent' ? ' acc' : ''}" style="flex:${Math.max(p[k], 0.0001)};background:var(--${col})" title="${l.replace('muscle', lab === 'Lean' ? 'lean' : 'muscle')}: ${Math.round(p[k] * 100)}%">${p[k] >= 0.12 ? Math.round(p[k] * 100) + '%' : ''}</div>`).join('')}</div><div class="ob-legend">${OUTCOMES.map(([k, l, col]) => `<span><i style="background:var(--${col})"></i>${l.replace('muscle', lab === 'Lean' ? 'lean' : 'muscle')} ${Math.round(p[k] * 100)}%</span>`).join('')}</div>`; }
 function recompute() {
   A = prepare(state);
-  const key = (state.health ? state.health.importedAt : 0) + '|' + (state.withings ? state.withings.importedAt : 0) + '|' + JSON.stringify(state.settings.profile) + '|' + state.settings.model.gamma + '|' + (state.settings.data.from || '');
-  if (key !== MODEL_KEY) { MODEL = fitFitness(A, state.settings); MODEL_KEY = key; }
-  else if (MODEL && MODEL.all) { const byKey = new Map(MODEL.all.map(r => [r.d + '|' + r.dur + '|' + r.dist, r])); A.runs.forEach(r => { const m = byKey.get(r.d + '|' + r.dur + '|' + r.dist); if (m) { r.exclude = m.exclude; r.stdPace = m.stdPace; r.weight = m.weight; } }); }
+  const key = (state.health ? state.health.importedAt : 0) + '|' + (state.withings ? state.withings.importedAt : 0) + '|' + JSON.stringify(state.settings.profile) + '|' + state.settings.model.gamma + '|' + (state.settings.data.from || '') + '|' + state.logs.fullRuns.join(',');
+  if (key !== MODEL_KEY) { MODEL = fitFitness(A, state.settings, { full: new Set(state.logs.fullRuns) }); MODEL_KEY = key; }
+  else if (MODEL && MODEL.all) { const byKey = new Map(MODEL.all.map(r => [r.d + '|' + r.dur + '|' + r.dist, r])); A.runs.forEach(r => { const m = byKey.get(r.d + '|' + r.dur + '|' + r.dist); if (m) { r.exclude = m.exclude; r.stdPace = m.stdPace; r.weight = m.weight; r.resid = m.resid; r.forced = m.forced; } }); }
 }
 const persist = k => { if (!save(LS[k], state[k]) && (k === 'health' || k === 'withings')) state.healthUnsaved = true; };
 const lastBodyCheck = () => state.logs.body.slice().sort((a, b) => b.date.localeCompare(a.date))[0] || null;
@@ -1826,7 +1834,7 @@ function renderRunning(v) {
     </div>
     <div class="card" style="margin-top:12px"><h3>Aerobic fitness model ${info('g-model')}</h3>
       <div class="chart tall"><canvas id="c-model"></canvas></div>
-      <div class="legend-note"><span><i style="background:var(--accent)"></i>Fitness at today’s weight, with 90% band</span><span><i class="dash"></i>At your weight on that date</span><span><i class="dot"></i>Each run, standardised</span><span><i class="xx">×</i>Down‑weighted outlier</span></div>
+      <div class="legend-note"><span><i style="background:var(--accent)"></i>Fitness at today’s weight, with 90% band</span><span><i class="dash"></i>At your weight on that date</span><span><i class="dot"></i>Each run, standardised</span><span><i class="xx">×</i>Run given less weight</span></div>
       <details class="more"><summary>Model details</summary><ul>${eff.map(e => `<li>${e}</li>`).join('')}${M.wCov ? `<li>Body weight per run comes from your smoothed scale trend${M.wAnchor ? `, interpolated back to your profile weight (${f1(M.wAnchor.kg)} kg on ${fd(M.wAnchor.n)}) before the first weigh‑in` : ', held at the first value before the first weigh‑in'} and held at the last value after your latest weigh‑in.</li>` : `<li>No scale data yet: body weight is held at your profile weight (${f1(state.settings.profile.weight)} kg).</li>`}<li>Run length, hills and heat start from physiological priors (e.g. −3% speed per e‑fold of duration, ±1.5%) and are updated by your data, so they can’t drift to implausible values when longer runs and fitness rise together.</li><li>${M.n} runs; smoothness chosen by cross‑validation (≈${f1(M.edf)} effective parameters); outliers down‑weighted automatically. Body‑mass sensitivity γ = ${M.gamma}. Resting HR ${Math.round(M.hr0)} bpm, max HR ${A.hrMax} bpm.</li>${!M.haveEl ? '<li>No elevation data in your export, so hills aren’t corrected for and hilly runs add noise.</li>' : ''}${!M.haveT ? '<li>No temperature data in your export, so heat isn’t corrected for. Hot runs will look slower.</li>' : ''}</ul></details>
     </div>`;
   } else modelHTML = `<div class="empty">${esc(M.reason)} The model uses steady outdoor runs with average heart rate.</div>`;
@@ -1866,7 +1874,7 @@ function renderRunning(v) {
     <div class="card"><h3>Fitness and fatigue ${info('g-load')}</h3><div class="chart"><canvas id="c-ctl"></canvas></div></div>
   </section>
   <section class="card"><h3>Runs</h3>${A.runs.length ? `<div class="scroll" style="max-height:420px;overflow-y:auto"><table><tr><th>Date</th><th class="num">km</th><th class="num">Time</th><th class="num">Pace</th><th class="num">HR</th><th class="num">Std. pace @${S.profile.refHR}</th><th>In model</th></tr>
-    ${A.runs.slice().reverse().slice(0, 60).map(r => `<tr><td>${fd(r.n, { day: 'numeric', month: 'short', year: '2-digit' })}</td><td class="num">${f1(r.dist)}</td><td class="num">${fmtDur(r.dur)}</td><td class="num">${fmtPace(r.pace)}</td><td class="num">${r.hr || ''}${r.hs ? '<span class="muted" title="Average calculated from heart-rate samples recorded during the run">*</span>' : ''}</td><td class="num">${r.stdPace && !r.exclude ? fmtPace(r.stdPace) : ''}</td><td>${r.exclude ? `<span class="muted">${esc(r.exclude)}</span>` : r.weight != null && r.weight < 0.6 ? chip('down‑weighted', 'up') : r.exclude === null ? chip('yes', 'good') : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">No runs found.</div>'}</section>`;
+    ${A.runs.slice().reverse().slice(0, 60).map(r => `<tr><td>${fd(r.n, { day: 'numeric', month: 'short', year: '2-digit' })}</td><td class="num">${f1(r.dist)}</td><td class="num">${fmtDur(r.dur)}</td><td class="num">${fmtPace(r.pace)}</td><td class="num">${r.hr || ''}${r.hs ? '<span class="muted" title="Average calculated from heart-rate samples recorded during the run">*</span>' : ''}</td><td class="num">${r.stdPace && !r.exclude ? fmtPace(r.stdPace) : ''}</td><td>${r.exclude ? `<span class="muted">${esc(r.exclude)}</span>` : r.forced ? `${chip('counted fully', 'good')} <button class="btn sm ghost" data-fullrun="${esc(runKey(r))}" title="Let the model weigh this run automatically again">undo</button>` : r.weight != null && r.weight < 0.6 ? `${chip('less weight', 'up')} <span class="muted" style="font-size:12px">${isNum(r.resid) ? `${Math.abs(Math.round((Math.exp(r.resid) - 1) * 100))}% ${r.resid > 0 ? 'faster' : 'slower'} than expected` : ''}</span> <button class="btn sm ghost" data-fullrun="${esc(runKey(r))}" title="This was a normal, representative run: count it with full weight">count fully</button>` : r.exclude === null ? chip('yes', 'good') : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">No runs found.</div>'}</section>`;
   const c = css('accent');
   mk('c-goals', { type: 'bar', data: { labels: months.map(m => monthName(m).replace(' 20', ' ’')), datasets: [{ label: 'Actual', data: months.map(m => acts[m] ? +acts[m].toFixed(1) : null), backgroundColor: c, borderRadius: 4 }, { type: 'line', label: 'Goal', data: months.map(m => state.goals[m] ?? null), borderColor: css('ink'), backgroundColor: css('ink'), pointRadius: 3, borderWidth: 1.5, borderDash: [4, 3], spanGaps: true }] }, options: baseOpts() });
   const ws = weekStartOf(A.end), L = [], K = [], LR = [];
@@ -1881,12 +1889,12 @@ function renderRunning(v) {
 }
 function modelChart(id, M, ri) {
   const mNow = M.mAt(M.tmax);
-  const good = [], bad = []; M.rows.forEach(o => (o.r.weight >= 0.6 ? good : bad).push({ x: o.r.n, y: M.paceFrom(o.r.yAdj, mNow) }));
+  const good = [], bad = []; M.rows.forEach(o => (o.r.weight >= 0.6 || o.r.forced ? good : bad).push({ x: o.r.n, y: M.paceFrom(o.r.yAdj, mNow) }));
   const mdl = M.grid.map((t, i) => ({ x: t, y: M.paceFrom(M.fGrid[i], mNow) })), lo = M.grid.map((t, i) => ({ x: t, y: M.paceFrom(M.band[i][1], mNow) })), hi = M.grid.map((t, i) => ({ x: t, y: M.paceFrom(M.band[i][0], mNow) }));
   const then = M.grid.map((t, i) => ({ x: t, y: M.paceFrom(M.fGrid[i], M.mAt(t)) }));
   const ys = good.map(p => p.y).concat(mdl.map(p => p.y), then.map(p => p.y)); let ymin = quantile(ys, 0.02) - 10, ymax = quantile(ys, 0.98) + 10;
   if (ri.goalPace && ri.goalPace > ymin - 40 && ri.goalPace < ymax + 40) { ymin = Math.min(ymin, ri.goalPace - 8); ymax = Math.max(ymax, ri.goalPace + 8); }
-  const ds = [...band(lo, hi, css('accent')), line('Fitness at today’s weight', mdl, css('accent'), { borderWidth: 2.5 }), line('At weight on that date', then, css('ink'), { borderDash: [5, 4], borderWidth: 1.5 }), dots('Run', good, css('muted'), { pointRadius: 3 }), dots('Down‑weighted run', bad, css('faint'), { pointRadius: 4, pointStyle: 'crossRot' })];
+  const ds = [...band(lo, hi, css('accent')), line('Fitness at today’s weight', mdl, css('accent'), { borderWidth: 2.5 }), line('At weight on that date', then, css('ink'), { borderDash: [5, 4], borderWidth: 1.5 }), dots('Run', good, css('muted'), { pointRadius: 3 }), dots('Less weight', bad, css('faint'), { pointRadius: 4, pointStyle: 'crossRot' })];
   if (ri.goalPace) ds.push(line('Goal race pace', [{ x: M.tmin, y: ri.goalPace }, { x: M.tmax, y: ri.goalPace }], css('note'), { borderDash: [2, 4], borderWidth: 1.2 }));
   const o = baseOpts({ time: true, min: M.tmin, max: M.tmax, legend: false, y: { reverse: true, min: ymin, max: ymax, ticks: { color: css('muted'), callback: fmtPace }, grid: { color: css('grid') } } });
   o.plugins.tooltip.callbacks.label = c => `${c.dataset.label}: ${fmtPace(c.parsed.y)}/km`;
@@ -2376,6 +2384,7 @@ document.addEventListener('click', e => {
   if (d.dist) { setDistance(+d.dist); return; }
   if (d.gamma) { state.settings.model.gamma = +d.gamma; persist('settings'); render(); toast('Model refitted with γ = ' + d.gamma + '.'); return; }
   if (d.maxex) { state.maxEx = d.maxex; document.querySelectorAll('[data-maxex]').forEach(b => b.classList.toggle('on', b.dataset.maxex === d.maxex)); return; }
+  if (d.fullrun) { const k = d.fullrun, L = state.logs.fullRuns, on = !L.includes(k); state.logs.fullRuns = on ? L.concat(k) : L.filter(x => x !== k); persist('logs'); render(); toast(on ? 'Run counted with full weight. Model refitted.' : 'Run weighed automatically again.'); return; }
   if (d.delVo2) { state.logs.vo2 = state.logs.vo2.filter(e => String(e.id) !== d.delVo2); persist('logs'); render(); toast('VO₂ max entry deleted.'); return; }
   if (d.delBc) { state.logs.body = state.logs.body.filter(b => String(b.id) !== d.delBc); persist('logs'); render(); toast('Body check deleted.'); return; }
   if (d.delLift) { state.logs.lifts = state.logs.lifts.filter(l => String(l.id) !== d.delLift); persist('logs'); render(); toast('Lift deleted.'); return; }
@@ -2428,7 +2437,7 @@ document.addEventListener('change', async e => {
     const f = t.files[0]; t.value = ''; if (!f) return;
     try { const d = JSON.parse(await f.text()); if (d.app !== 'road-to-warsaw') throw new Error('Not a backup from this app.');
       if (!confirm('Replace current lifts, goals and settings with this backup?')) return;
-      state.settings = mergeSettings(d.settings); state.logs = { lifts: (d.logs && d.logs.lifts) || [], body: (d.logs && d.logs.body) || [], vo2: (d.logs && d.logs.vo2) || [] }; state.goals = d.goals || {}; if (d.health) state.health = d.health; if (d.withings) state.withings = d.withings;
+      state.settings = mergeSettings(d.settings); state.logs = { lifts: (d.logs && d.logs.lifts) || [], body: (d.logs && d.logs.body) || [], vo2: (d.logs && d.logs.vo2) || [], fullRuns: (d.logs && d.logs.fullRuns) || [] }; state.goals = d.goals || {}; if (d.health) state.health = d.health; if (d.withings) state.withings = d.withings;
       ['settings', 'logs', 'goals'].forEach(persist); if (d.health) persist('health'); if (d.withings) persist('withings'); render(); toast('Backup restored.');
     } catch (err) { alert('Restore failed: ' + err.message); }
     return;
