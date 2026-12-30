@@ -1287,28 +1287,28 @@ function weekSummary(A, S, L, goals, ws) {
 function weekFlags(R, A, S) {
   const F = [], f = (level, text, guide) => F.push({ level, text, guide }), T = S.targets;
   if (S._wt && isNum(S._wt.target) && R.nEnd >= R.we) { const T = S._wt, easy = T.type === 'down' || /taper|race/.test(T.type);
-    if (easy && R.runKm > T.target * 1.15 && R.runKm - T.target > 3) f('note', `This was a ${T.type === 'down' ? 'down week' : T.type} (target ${T.target.toFixed(0)} km), but you ran ${R.runKm.toFixed(1)} km. The easier weeks are when your body absorbs the training.`, 'g-weekly');
-    else if (!easy && R.runKm > T.target * 1.25 && R.runKm - T.target > 5) f('note', `${R.runKm.toFixed(1)} km vs a weekly target of ${T.target.toFixed(0)} km (+${Math.round((R.runKm / T.target - 1) * 100)}%).`, 'g-weekly'); }
-  if (R.prev4 >= 5 && R.runKm > R.prev4 * 1.15 && R.runKm - R.prev4 > 4) f('flag', `Run volume ${R.runKm.toFixed(1)} km is ${Math.round((R.runKm / R.prev4 - 1) * 100)}% above the 4‑week average (${R.prev4.toFixed(1)} km). A common guideline is increases of about 10–15% per week.`, 'g-volume');
-  else if (R.prev4 < 5 && R.runKm > 25) f('flag', `${R.runKm.toFixed(1)} km this week after a low 4‑week average (${R.prev4.toFixed(1)} km/week). Large jumps from a low base raise injury risk.`, 'g-volume');
-  if (R.runKm >= 20 && R.longRun > 0.4 * R.runKm) f('note', `Long run (${R.longRun.toFixed(1)} km) was ${Math.round(R.longRun / R.runKm * 100)}% of weekly volume. Above ~35–40%, one session carries most of the load.`, 'g-volume');
-  if (R.ratio != null) { if (R.ratio > 1.5) f('flag', `Acute:chronic load ratio ${R.ratio.toFixed(2)}. Above ~1.5 indicates a load spike relative to what you’re used to.`, 'g-acwr'); else if (R.ratio < 0.8 && at(A, 'ctl', R.nEnd) > 15) f('note', `Acute:chronic load ratio ${R.ratio.toFixed(2)}. Training is below your recent 4‑week level.`, 'g-acwr'); }
-  if (R.nEnd >= R.we && R.sessions < T.sessionsMin) f('note', `${R.sessions} training sessions vs target of ${T.sessionsMin}–${T.sessionsMax}.`, 'g-week');
-  if (R.nEnd >= R.we && R.strength === 0) f('note', 'No strength session recorded this week.', 'g-strength');
-  if (R.runsHR >= 2 && R.hard / R.runsHR > 0.5) f('note', `${R.hard} of ${R.runsHR} runs averaged above 85% of max HR (${Math.round(0.85 * A.hrMax)} bpm). Base building is usually mostly easy running.`, 'g-zones');
-  if (R.hrv) { if (R.hrv.state === 'low') f('flag', `HRV 7‑day average ${Math.round(R.hrv.recent)} ms is more than 1 SD below your baseline (${Math.round(R.hrv.base)} ms).`, 'g-hrv'); else if (R.hrv.state === 'below') f('note', `HRV 7‑day average ${Math.round(R.hrv.recent)} ms is below your normal range (${Math.round(R.hrv.lo)}–${Math.round(R.hrv.hi)} ms).`, 'g-hrv'); }
-  if (R.rhr && R.rhr.state === 'high') f('flag', `Resting HR 7‑day average ${R.rhr.recent.toFixed(0)} bpm, ${R.rhr.delta.toFixed(1)} bpm above your 60‑day baseline.`, 'g-rhr');
-  { const s = standStatus(A, R.nEnd); if (s && s.state === 'high') f('flag', `Standing HR at weigh‑in averaged ${s.recent.toFixed(0)} bpm, ${s.delta.toFixed(1)} bpm above your 60‑day baseline.`, 'g-stand'); }
-  if (R.sleepN >= 4 && R.sleep < 7) f('flag', `Average sleep ${R.sleep.toFixed(1)} h over ${R.sleepN} nights (target ${T.sleep} h).`, 'g-sleep');
-  if (R.rate && R.rate.hi < -1) f('flag', `Trend weight is falling ${Math.abs(R.rate.pct).toFixed(2)}%/week (90% range ${Math.abs(R.rate.hi).toFixed(2)}–${Math.abs(R.rate.lo).toFixed(2)}%). Losses above ~1%/week are associated with more lean mass loss.`, 'g-weight');
-  else if (R.rate && R.rate.lo > 0.5) f('note', `Trend weight is rising ${R.rate.pct.toFixed(2)}%/week.`, 'g-weight');
-  if (R.weighIns === 0 && A.weight.some(isNum)) f('note', 'No weigh‑ins this week.', 'g-weight');
+    if (easy && R.runKm > T.target * 1.15 && R.runKm - T.target > 3) f('note', `You ran ${R.runKm.toFixed(1)} km in a ${T.type === 'down' ? 'down week' : T.type === 'race' ? 'race week' : 'taper week'}. Your target was ${T.target.toFixed(0)} km. Your body needs these easy weeks to recover.`, 'g-weekly');
+    else if (!easy && R.runKm > T.target * 1.25 && R.runKm - T.target > 5) f('note', `You ran ${R.runKm.toFixed(1)} km. That’s ${Math.round((R.runKm / T.target - 1) * 100)}% more than your target of ${T.target.toFixed(0)} km.`, 'g-weekly'); }
+  if (R.prev4 >= 5 && R.runKm > R.prev4 * 1.15 && R.runKm - R.prev4 > 4) f('flag', `You ran ${R.runKm.toFixed(1)} km. That’s ${Math.round((R.runKm / R.prev4 - 1) * 100)}% more than your average of the last 4 weeks (${R.prev4.toFixed(1)} km). Try to add 10 to 15% a week at most.`, 'g-volume');
+  else if (R.prev4 < 5 && R.runKm > 25) f('flag', `You ran ${R.runKm.toFixed(1)} km after four weeks with an average of ${R.prev4.toFixed(1)} km. A sudden start like this can cause injuries. Build up more slowly.`, 'g-volume');
+  if (R.runKm >= 20 && R.longRun > 0.4 * R.runKm) f('note', `Your long run (${R.longRun.toFixed(1)} km) was ${Math.round(R.longRun / R.runKm * 100)}% of your week. If you can, make an easy run a little longer.`, 'g-volume');
+  if (R.ratio != null) { if (R.ratio > 1.5) f('flag', `Your load ratio is ${R.ratio.toFixed(2)}. That’s a sudden jump from what you’re used to. Take it easy for a few days.`, 'g-acwr'); else if (R.ratio < 0.8 && at(A, 'ctl', R.nEnd) > 15) f('note', `Your load ratio is ${R.ratio.toFixed(2)}. You trained less than in the weeks before.`, 'g-acwr'); }
+  if (R.nEnd >= R.we && R.sessions < T.sessionsMin) f('note', `You did ${R.sessions} ${R.sessions === 1 ? 'session' : 'sessions'}. Your target is ${T.sessionsMin} to ${T.sessionsMax}.`, 'g-week');
+  if (R.nEnd >= R.we && R.strength === 0) f('note', 'You have no strength session this week.', 'g-strength');
+  if (R.runsHR >= 2 && R.hard / R.runsHR > 0.5) f('note', `${R.hard} of your ${R.runsHR} runs were hard (above ${Math.round(0.85 * A.hrMax)} bpm). Keep most of your runs easy.`, 'g-zones');
+  if (R.hrv) { if (R.hrv.state === 'low') f('flag', `Your HRV is ${Math.round(R.hrv.recent)} ms over 7 days. That’s far below your normal (${Math.round(R.hrv.base)} ms). Take more rest.`, 'g-hrv'); else if (R.hrv.state === 'below') f('note', `Your HRV is ${Math.round(R.hrv.recent)} ms over 7 days. That’s a little below your normal range (${Math.round(R.hrv.lo)} to ${Math.round(R.hrv.hi)} ms).`, 'g-hrv'); }
+  if (R.rhr && R.rhr.state === 'high') f('flag', `Your resting heart rate is ${R.rhr.recent.toFixed(0)} bpm over 7 days. That’s ${R.rhr.delta.toFixed(1)} bpm above your normal. Take it easy until it drops.`, 'g-rhr');
+  { const s = standStatus(A, R.nEnd); if (s && s.state === 'high') f('flag', `Your standing heart rate is ${s.recent.toFixed(0)} bpm over 7 days. That’s ${s.delta.toFixed(1)} bpm above your normal. Take it easy until it drops.`, 'g-stand'); }
+  if (R.sleepN >= 4 && R.sleep < 7) f('flag', `You slept ${R.sleep.toFixed(1)} hours a night. Your target is ${T.sleep} hours.`, 'g-sleep');
+  if (R.rate && R.rate.hi < -1) f('flag', `You lose ${Math.abs(R.rate.pct).toFixed(2)}% of your weight a week (${Math.abs(R.rate.hi).toFixed(2)} to ${Math.abs(R.rate.lo).toFixed(2)}%). Above 1% you also lose more muscle. Eat a little more.`, 'g-weight');
+  else if (R.rate && R.rate.lo > 0.5) f('note', `Your weight goes up by ${R.rate.pct.toFixed(2)}% a week.`, 'g-weight');
+  if (R.weighIns === 0 && A.weight.some(isNum)) f('note', 'You have no weigh‑ins this week.', 'g-weight');
   { const mk = kRate(A.compK, A, R.nEnd, 28), lab = A.compLabel, fmt = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
-    if (mk && mk.hi < 0) f('flag', `${lab} mass trend fell ${Math.abs(mk.d).toFixed(1)} kg over 4 weeks (90% range ${fmt(mk.lo)} to ${fmt(mk.hi)} kg). Common causes: a large energy deficit, too little strength work or protein, or a shift in hydration.`, 'g-muscle');
-    else if (mk && mk.lo > 0) f('ok', `${lab} mass trend rose ${mk.d.toFixed(1)} kg over 4 weeks (90% range ${fmt(mk.lo)} to ${fmt(mk.hi)} kg).`, 'g-muscle'); }
-  if (R.unreliable) f('note', `${R.unreliable} body‑fat reading${R.unreliable > 1 ? 's were' : ' was'} set aside this week because body water was unusually far from your norm.`, 'g-water');
-  if (S._vo2Due) f('note', 'Your last VO₂ max entry is over 5 weeks old. Copy the current value from the COROS app under Body, Health.', 'g-leanvo2');
-  if (S._bodyCheckDue) f('note', 'No visceral fat value in over 5 weeks. Import a fresh Withings export, or add a value by hand under Body, Health.', 'g-bodycheck');
+    if (mk && mk.hi < 0) f('flag', `Your ${lab === 'Lean' ? 'lean mass' : 'muscle'} went down by ${Math.abs(mk.d).toFixed(1)} kg in 4 weeks (${fmt(mk.lo)} to ${fmt(mk.hi)} kg). Eat more protein, keep up your strength sessions and lose weight more slowly.`, 'g-muscle');
+    else if (mk && mk.lo > 0) f('ok', `Your ${lab === 'Lean' ? 'lean mass' : 'muscle'} went up by ${mk.d.toFixed(1)} kg in 4 weeks (${fmt(mk.lo)} to ${fmt(mk.hi)} kg).`, 'g-muscle'); }
+  if (R.unreliable) f('note', `The app set ${R.unreliable} body fat ${R.unreliable > 1 ? 'readings' : 'reading'} aside this week, because your body water was unusual.`, 'g-water');
+  if (S._vo2Due) f('note', 'Your last VO₂ max is over 5 weeks old. Copy the new value from the COROS app to Body, Health.', 'g-leanvo2');
+  if (S._bodyCheckDue) f('note', 'Your last visceral fat value is over 5 weeks old. Import a new Withings export.', 'g-bodycheck');
   return F;
 }
 function monthProjection(A, goals, mk) {
@@ -1623,272 +1623,320 @@ const isDip = ex => /(^|[^a-z])dips?\b/i.test(ex || '') && !/weighted/i.test(ex 
 
 if (typeof module !== 'undefined') module.exports = { recompWords, fitRace, raceChecks, enduranceCost, RACE_DISTS, runKey, fillWorkoutHR, weeklyTargets, dayInfo, addWithingsExtras, withingsNum, recompPosterior, kChange, quadrants, normCdf, bvnLower, recompMonths, recompWindow, recompErrorModel, changeErrorCorr, parseGoal, fmtHMS, riegel, phaseLengths, mergeHealth, mergeWithings, dedupeWorkouts, lastDay, firstDay, weightAt, repsAtWeight, parseWithings, demoWithings, standStatus, kRate, createParser, buildModel, prepare, weekSummary, suggestRamp, monthActuals, monthProjection, correlate, describeCorr, CORR_PRESETS, demoHealth, DEFAULT_SETTINGS, keyToNum, numToKey, weekStartOf, todayKey, combined, fitFitness, splitChange, kalmanLLT, hrvStatus, rhrStatus, weightRate };
 
-/* ===== User guide ===== */
+/* ===== User guide =====
+   Writing rules: one word for one thing, sentences of about 20 words at most, one instruction per sentence, active voice.
+   Words: fitness = pace at 150 bpm. Training base = 6-week load. Fatigue = 7-day load. Goal = month, target = week.
+   Reading = one measurement. Trend = the smoothed line. Leave out = you decide. Set aside = the app decides. */
 const GUIDE = [
   { group: 'Getting started', items: [
-    { id: 'g-start', t: 'Quick start (first time)', b: `
+    { id: 'g-start', t: 'First-time setup', b: `
       <ol>
-        <li><b>Connect COROS to Apple Health.</b> In the COROS app, open settings, find <i>Apple Health</i> under third‑party apps and allow all data types it offers. From then on, COROS writes your workouts (and whatever else it supports) into Apple Health automatically.</li>
-        <li><b>Set up your Withings scale</b> in the Withings app. You don’t need to connect it to Apple Health: new Withings accounts (created from 13 Oct 2026) can only do that with a Withings+ subscription, and the dashboard reads the Withings export directly instead. Weigh yourself every morning after the bathroom, before eating or drinking, barefoot and in the same spot.</li>
-        <li><b>Open the app.</b> On your iPhone, use the Home Screen icon. On a computer, open the file in Chrome or Edge and keep it in one fixed folder; moving or renaming it can make the browser treat it as a new page with empty storage.</li>
-        <li><b>Export and import</b> your Apple Health and Withings data (next section).</li>
-        <li><b>Check Settings.</b> <i>Data</i> lists which data types were found, <i>Race</i> holds the date and goal time, and <i>You</i> holds your max heart rate. Set it if you know it.</li>
-        <li><b>Set monthly km goals</b> under Run, Plan, or press <i>Suggest ramp</i>.</li>
+        <li><b>Connect COROS to Apple Health.</b> Open the settings in the COROS app. Find <i>Apple Health</i> under third‑party apps. Allow all data types.</li>
+        <li><b>Set up your Withings scale</b> in the Withings app. You don’t have to connect it to Apple Health, because the app reads the Withings export directly.</li>
+        <li><b>Weigh yourself every morning.</b> Do it after the bathroom and before you eat or drink. Stand barefoot, always on the same spot.</li>
+        <li><b>Open the app.</b> On your iPhone, use the Home Screen icon. On a computer, open the file in Chrome or Edge. Keep the file in one folder and don’t rename it.</li>
+        <li><b>Import your data.</b> The next topic shows how.</li>
+        <li><b>Check Settings.</b> <i>Race</i> holds your race date and goal time. <i>You</i> holds your max heart rate.</li>
+        <li><b>Set a km goal for each month</b> under Run, Plan.</li>
       </ol>
-      <p>Want to look around first? Press <i>Load demo data</i> under Settings, Data. Demo data is synthetic; importing your own export replaces it.</p>` },
-    { id: 'g-export', t: 'Exporting Apple Health and Withings data', b: `
-      <p><b>Apple Health</b> (your COROS data: workouts, heart rate, sleep, steps and distances):</p>
+      <p>Do you want to look around first? Tap <i>Load demo data</i> under Settings, Data. Your own import replaces it.</p>` },
+    { id: 'g-export', t: 'Export and import your data', b: `
+      <p><b>Apple Health</b> holds your COROS data: workouts, heart rate, resting heart rate and sleep.</p>
       <ol>
-        <li>On your iPhone, open the <b>Health</b> app.</li>
-        <li>Tap your <b>profile picture or initials</b> in the top‑right corner.</li>
-        <li>Scroll down and tap <b>Export All Health Data</b>, then confirm with <b>Export</b>. Preparing it can take a minute or two.</li>
-        <li>A share sheet appears. If you use the app on your iPhone, choose <b>Save to Files</b>, then open the app’s menu and tap <b>Import data</b>. To use it on a computer instead, get the file there:
-          <ul>
-            <li><b>Save to Files → iCloud Drive</b>, then download it on the PC from iCloud.com or the iCloud for Windows app.</li>
-            <li><b>Google Drive or OneDrive</b> app, then download it on the PC.</li>
-            <li><b>Email</b> only works if the file is small; Health exports are often hundreds of MB.</li>
-          </ul></li>
-        <li>On a computer, drag <b>export.zip</b> anywhere onto the page, or use <b>Import data</b> in the menu.</li>
+        <li>Open the <b>Health</b> app on your iPhone.</li>
+        <li>Tap your picture or initials in the top right corner.</li>
+        <li>Tap <b>Export All Health Data</b>, then <b>Export</b>. This can take a few minutes.</li>
+        <li>Tap <b>Save to Files</b>.</li>
+        <li>Open the menu in this app and tap <b>Import data</b>. Choose the zip file.</li>
       </ol>
-      <p>The zip contains a folder with <code>export.xml</code> (everything the dashboard needs) plus other files it ignores. If the zip won’t open, unzip it yourself and choose <code>export.xml</code> directly. The Health app always exports your full history, and each import is merged with what’s already stored (see <a href="#" data-toc="g-merge">how imports are merged</a>).</p>
-      <p><b>If your Withings account does sync to Apple Health</b> (older accounts or Withings+), open the Withings app once before exporting so the latest weigh‑ins are in Apple Health. That also brings in your standing heart rate. Otherwise skip this; the Withings export below covers your scale data.</p>
-      <p><b>Withings</b> (all your scale data: weight, body fat, muscle mass, body water, standing heart rate, visceral fat, BMR and metabolic age):</p>
+      <p><b>Withings</b> holds your scale data: weight, body fat, muscle, body water, standing heart rate, visceral fat, BMR and metabolic age.</p>
       <ol>
-        <li>In the Withings app, go to your <b>Profile</b>, tap the <b>settings</b> icon (top right) and choose <b>Export All Health Data</b>.</li>
-        <li>Select your profile and tap <b>Start my archive</b>. Withings emails you the export.</li>
-        <li>Alternatively, on the Withings web dashboard: avatar → Settings → Download my data.</li>
-        <li>Save the attachment to Files (or your computer) and import the zip as it is (recommended). The dashboard reads <code>weight.csv</code> (weight, fat, bone, muscle, hydration), <code>bp.csv</code> (the scale’s heart rate at each weigh‑in) and <code>other.csv</code> (visceral fat, BMR, metabolic age), matches them by the exact weigh‑in time, and merges them with what it already has. The other files in the archive aren’t needed. You can also drop those three CSVs together.</li>
+        <li>Open your <b>Profile</b> in the Withings app. Tap the settings icon in the top right corner.</li>
+        <li>Tap <b>Export All Health Data</b>. Select your profile and tap <b>Start my archive</b>.</li>
+        <li>Withings sends you an email. Save the zip file to Files.</li>
+        <li>Import the zip file. You don’t have to open it.</li>
       </ol>
-      <p>You can choose both exports at once. The app tells them apart automatically.</p>` },
-    { id: 'g-datafrom', t: 'Which dates are used (“Use data from”)', b: `<p>Your exports contain your whole history, including years of older data from previous apps and watches. Under <b>Settings, Data</b>, the date <b>Use data from</b> (set to 20 Oct 2026) makes the dashboard ignore everything in the files dated before that day, in every number, chart, model and check.</p><ul><li>Older data isn’t deleted. It stays stored and comes back as soon as you change or clear the date, without re‑importing.</li><li>It applies to file data only. Max sets, VO₂ max entries and other values you type in are always used.</li><li>Demo data ignores this setting.</li><li>With a recent start date, baselines and trends need a few weeks to fill in, so expect “needs ~3 weeks” messages at first. The load ratio waits 4 weeks after the start date, because its 4‑week baseline starts from zero and every session would otherwise look like a spike.</li></ul>` },
-    { id: 'g-merge', t: 'How imports are merged (and why there are no duplicates)', b: `
-      <p>You never start from scratch. Each import is merged with what’s already stored, following four rules:</p>
+      <p>You can import both files together. The app knows which is which.</p>
+      <p><b>On a computer:</b> put the files in iCloud Drive, Google Drive or OneDrive. Download them on the computer and drag them onto the page. Email often fails, because Health exports are large.</p>` },
+    { id: 'g-datafrom', t: 'Use data from', b: `
+      <p>Your exports contain years of old data. The app ignores everything before the date at <b>Use data from</b>. You find it under Settings, Data. It’s set to 20 October 2026.</p>
       <ul>
-        <li><b>The newest export is the truth for the dates it covers.</b> Within its date range, its values replace the stored ones. If you corrected or deleted something in the Health or Withings app, the change carries over and nothing is double‑counted.</li>
-        <li><b>Older history outside that range is kept,</b> checked separately per data type (weight, sleep, steps and so on). If you switch iPhones without iCloud Health sync, or a data type disappears from Apple Health, your earlier days stay in the dashboard.</li>
-        <li><b>Workouts are matched, not duplicated.</b> A workout counts as the same one only if it has the same sport, starts within 15 minutes <i>and</i> overlaps in time with the other by at least half of the shorter one. A warm-up and a run straight after it are therefore always kept as two workouts. For older imports without start times: same day, duration within 2 minutes and distance within 0.2 km. The version with more detail (heart rate, distance, elevation) is kept, and gaps are filled from the other. Different sports at the same time stay separate.</li>
-        <li><b>An older export imported by mistake</b> triggers a confirmation. If you go ahead, newer days are kept and only the dates that file covers are replaced.</li>
-      </ul>
-      <p>Importing the same file twice changes nothing. Settings, Data shows the date range covered and how many imports have been merged. Demo data is always replaced, never merged.</p>` },
+        <li>The app doesn’t delete older data. Change the date and it comes back.</li>
+        <li>Values that you type in always count, whatever their date.</li>
+        <li>The first weeks after this date have little to compare with. The load ratio therefore starts after 4 weeks.</li>
+      </ul>` },
+    { id: 'g-merge', t: 'How imports are merged', b: `
+      <p>Each import adds to what you already have. Nothing is counted twice.</p>
+      <ul>
+        <li><b>The newest export wins</b> for the dates it covers. If you corrected something in Health or Withings, the app takes the correction.</li>
+        <li><b>Older days stay.</b> This also holds when you change phones or when a data type stops.</li>
+        <li><b>The same workout from two apps counts once.</b> It must be the same sport and overlap in time by at least half. The app keeps the version with more detail.</li>
+        <li><b>A warm-up and the run after it</b> stay two workouts.</li>
+        <li><b>If you import an old file by mistake,</b> the app asks you first.</li>
+      </ul>` },
     { id: 'g-routine', t: 'Your weekly routine', b: `
       <ol>
-        <li>Sunday evening or Monday: request the Withings export in the Withings app (it arrives by email), export from the Health app, then import both files (about 3 minutes).</li>
-        <li><b>Week:</b> look at the km against your target, the observations, and the recovery list. On Mondays and Tuesdays it opens on the week just finished.</li>
-        <li><b>Run:</b> check the month under Plan, and whether your pace at the same heart rate is moving under Fitness.</li>
-        <li><b>Body</b> and <b>Insights:</b> look at trends over several weeks, not single days.</li>
-        <li><b>Strength:</b> log your max pull‑up and dip sets from the week.</li>
-        <li>Once a month: copy your VO₂ max from the COROS app under Body, Health. Visceral fat, BMR and metabolic age come with the Withings export.</li>
-        <li>Every week or two: <b>Save a backup</b> under Settings, App.</li>
-      </ol>` }
+        <li>Export from Health and from Withings. Import both files.</li>
+        <li><b>Week:</b> compare your km with your target. Read the observations. On Mondays and Tuesdays the app opens on last week.</li>
+        <li><b>Run:</b> look at your month under Plan.</li>
+        <li><b>Body:</b> check that your fat trend goes down and your muscle stays about the same.</li>
+        <li><b>Strength:</b> enter your best set of pull‑ups and dips, if you did one.</li>
+      </ol>
+      <p><b>Once a month:</b> look at your fitness under Run. Copy your VO₂ max from COROS under Body, Health. Save a backup under Settings, App.</p>` }
   ]},
   { group: 'Week', items: [
-    { id: 'g-week', t: 'What the Week screen shows', b: `
-      <p>Weeks run Monday to Sunday.</p>
+    { id: 'g-week', t: 'The Week screen', b: `
+      <p>A week runs from Monday to Sunday.</p>
       <ul>
-        <li><b>The road:</b> every week from the start of your plan to race day. Dark is what you ran, pale is the target. The thin line inside a dark column is your longest run that week. Dips are down weeks, the slope at the end is the taper, and the flag is your race. Drag along it to read any week, let go to open it, or step with the arrows. For a week still to come you can set your own target.</li>
-        <li><b>Week in numbers:</b> longest run, sessions against your target (COROS workouts plus days with logged lifts), strength sessions and total training time. Plain walks recorded by COROS are listed but don’t count as sessions or training time. The 4‑week average is the four weeks before.</li>
-        <li><b>Month:</b> km done against your goal. The pale part is where your last 28 days’ daily average would take you by the end of the month, and the mark is an even pace for today.</li>
-        <li><b>Race:</b> how far through the plan you are, counted from the plan start in Settings. Phases are counted back from race day and scale with distance. Marathon: Taper 3 weeks, Peak 8 weeks before that, Build 12 weeks before that, Base earlier. Half: 2, 6 and 8 weeks. 10 km: 10 days, 4 and 6 weeks. 5 km: 1, 3 and 5 weeks.</li>
-        <li><b>Observations:</b> rule‑based checks. A red triangle means a threshold commonly linked to risk was crossed, a ring is a note, a blue dot is good news. Tap one for the explanation. They are guidelines, not diagnoses.</li>
-        <li><b>Recovery and body:</b> each row shows the value, the last 60 days, and your normal range as a blue band where there is one. Tap a row for its chart and how it’s calculated.</li>
+        <li><b>The road</b> shows every week until your race. Dark is what you ran. Pale is your target. The thin line in a dark column is your longest run.</li>
+        <li><b>Drag along the road</b> to read a week. Let go to open it.</li>
+        <li><b>Sessions</b> are your workouts plus the days on which you logged a lift. Walks don’t count.</li>
+        <li><b>Month:</b> the pale part shows where you end up at the pace of your last 28 days. The mark shows an even pace.</li>
+        <li><b>Race</b> shows how much of your plan is done and which phase you’re in.</li>
+        <li><b>Observations:</b> a red triangle is a warning. A ring is a note. A blue dot is good news. Tap one to see why. They are guidelines, not medical advice.</li>
+        <li><b>Recovery and body:</b> tap a row to see its chart. The blue band is your normal range.</li>
       </ul>
-      <p><b>Reading charts:</b> put a finger on any chart and slide. The values appear above it, next to the names.</p>` },
-    { id: 'g-volume', t: 'Volume checks (weekly km, long run)', b: `
+      <p><b>To read any chart,</b> put your finger on it and slide. The values appear above the chart.</p>` },
+    { id: 'g-volume', t: 'Km warnings', b: `
       <ul>
-        <li><b>Weekly jump:</b> flagged when this week’s run km is more than 15% (and 4+ km) above your previous 4‑week average. A widely used guideline keeps increases to roughly 10–15% per week, with occasional easier weeks.</li>
-        <li><b>From a low base:</b> flagged when you run over 25 km after averaging under 5 km/week.</li>
-        <li><b>Long‑run share:</b> noted when one run is over 40% of a week of 20+ km. Marathon plans usually keep the long run around 25–35% of weekly volume.</li>
+        <li><b>A big jump:</b> you ran over 15% more than your average of the last 4 weeks, and at least 4 km more. Common advice is to add 10 to 15% a week at most.</li>
+        <li><b>A sudden start:</b> you ran over 25 km after weeks with less than 5 km.</li>
+        <li><b>A large long run:</b> one run was over 40% of a week of 20 km or more. With 3 runs a week, this is hard to avoid.</li>
       </ul>` },
-    { id: 'g-acwr', t: 'Load ratio (acute:chronic)', b: `
-      <p>Each workout gets a training load (see <a href="#" data-toc="g-load">training load</a>). The ratio compares your last ~week of load with your last ~4 weeks, using exponentially weighted averages (7‑ and 28‑day time constants), which react more smoothly than simple rolling sums.</p>
-      <ul><li><b>0.8–1.3:</b> load is in line with what you’re used to.</li><li><b>Above 1.5:</b> a spike. Research links sudden spikes with higher injury rates, though the exact threshold is debated.</li><li><b>Below 0.8:</b> training less than your recent norm (fine during a planned easy week or taper).</li></ul>` },
-    { id: 'g-zones', t: 'Easy vs hard runs', b: `<p>A run counts as “hard” if its average HR is above 85% of your max HR. During base building most runs should be easy, conversational effort; many hard runs in a week get a note. Set your real max HR in Settings for this to be accurate.</p>` },
-    { id: 'g-goalhr', t: 'Goal‑pace HR', b: `
-      <p>The heart rate the fitness model predicts you’d need, at today’s fitness and weight, to hold your goal race pace (goal time ÷ race distance; 4:30:00 for a marathon ⇒ 6:24/km) in a standard 60‑minute run on flat ground.</p>
-      <p><b>How to read it:</b> most first‑time marathoners can sustain roughly 80–85% of max HR for the race, and heart rate drifts upward over 4+ hours. Shorter races are run harder: roughly 85–90% for a half marathon and 90%+ for a 10 km. As your fitness improves, this number falls. When it sits comfortably below ~80% of your max, goal pace is likely sustainable. The 90% range comes from the model’s bootstrap.</p>` }
+    { id: 'g-acwr', t: 'Load ratio', b: `
+      <p>The load ratio compares your last week of <a href="#" data-toc="g-load">training load</a> with your last 4 weeks.</p>
+      <ul>
+        <li><b>Below 0.8:</b> you train less than you’re used to. That’s fine in a down week or in the taper.</li>
+        <li><b>0.8 to 1.3:</b> this is where you want to be in most weeks.</li>
+        <li><b>1.3 to 1.5:</b> you build up fast. Don’t do this several weeks in a row.</li>
+        <li><b>Above 1.5:</b> a sudden jump. Take it easy for a few days.</li>
+      </ul>
+      <p>Researchers disagree on how well this predicts injuries. If something hurts, believe your body and not this number.</p>` },
+    { id: 'g-zones', t: 'Easy and hard runs', b: `<p>A run is hard if its average heart rate is above 85% of your max. Most of your runs should be easy. Several hard runs in one week give you a note. This only works if your max heart rate in Settings is right.</p>` },
+    { id: 'g-goalhr', t: 'Heart rate at goal pace', b: `
+      <p>This is the heart rate you would need to run at your goal pace today. It assumes a flat run of 60 minutes.</p>
+      <p>The number falls when your fitness improves or when you lose weight. For a marathon, you want it at about 80% of your max or lower. For a half, 85 to 90% is possible.</p>` }
   ]},
   { group: 'Run', items: [
+    { id: 'g-goals', t: 'Goals for each month', b: `
+      <ul>
+        <li>Type a km goal for each month. The app saves it at once.</li>
+        <li><b>Hit</b> means that you ran at least your goal.</li>
+        <li><b>Steep</b> means that a goal is over 30% and over 20 km above the two months before it.</li>
+        <li><b>Recalibrate</b> appears when you ran less than 90% of last month’s goal. The app then suggests what you really ran plus 25% at most. It waits until you import data from after that month.</li>
+        <li><b>Suggest ramp</b> fills in the months for you. It starts from your last 4 weeks and grows by 20% a month at most.</li>
+      </ul>` },
+    { id: 'g-weekly', t: 'Targets for each week', b: `
+      <p>The app divides each monthly goal over its weeks.</p>
+      <ul>
+        <li><b>Down week:</b> the last full week of a month has 70% of a normal week. You can change this to 60% or 80%.</li>
+        <li><b>Taper:</b> the last 2 to 4 weeks before your race get smaller each week. Race day itself isn’t in the target.</li>
+        <li><b>Your own target:</b> choose a week on the road and type a number. Clear it to go back.</li>
+      </ul>
+      <p><b>Never make up for missed km.</b> Go on with the target of the next week.</p>` },
+    { id: 'g-model', t: 'Fitness: your pace at 150 bpm', b: `
+      <p><b>Fitness</b> is how fast you run at a heart rate of 150 bpm. A faster pace at the same heart rate means that your fitness improved.</p>
+      <p><b>How to read the chart</b></p>
+      <ul>
+        <li><b>Blue line:</b> your fitness, as if you had always had today’s weight.</li>
+        <li><b>Dashed line:</b> the same, with your real weight at the time. The space between the two lines is the effect of your weight.</li>
+        <li><b>Blue band:</b> the true line lies in it 9 times out of 10.</li>
+        <li><b>Dots</b> are single runs. <b>Crosses</b> are runs that count less.</li>
+      </ul>
+      <p>Look at the direction over 4 weeks or more. Ignore single dots.</p>
+      <p><b>What the app corrects for:</b> how long you ran, how much you climbed, the temperature if it’s known, and your weight on that day.</p>
+      <p><b>Which runs count</b></p>
+      <ul>
+        <li>A run needs an average heart rate, 3 km and 15 minutes. The app works out the average itself if COROS doesn’t send one.</li>
+        <li><b>Automatic:</b> a run that doesn’t fit your other runs counts less.</li>
+        <li><b>Count fully:</b> choose this for a normal run that only looked strange.</li>
+        <li><b>Leave out:</b> choose this for intervals, runs with many stops, and wrong heart rate or distance. The run still counts for your km and your training load.</li>
+        <li><b>Indoor runs count half.</b> The app also learns how your treadmill pace differs from your outdoor pace. For that, it needs 6 outdoor runs.</li>
+      </ul>
+      <p>You need about 10 runs over 4 weeks before the chart appears. After 2 to 3 months it becomes reliable.</p>
+      <p><b>The calculation, for the curious.</b> Heart rate above resting rises about in step with oxygen use. The energy per km rises about in step with body weight. From this, the app calculates for each run: <code>y = ln(speed) + γ·ln(mass / mass today) − ln((HR − rest) / (150 − rest))</code>. It fits a smooth curve through all runs (a penalised spline with robust weights). It repeats the fit 150 times on shuffled data to find the band. In tests on 40 simulated runners, the band held the true value 90% of the time.</p>` },
     { id: 'g-race', t: 'Race predictions', b: `
-      <p>What you could run today over 5 km, 10 km, a half and a marathon. It uses only your imported data, and exactly the runs the fitness model uses. A run you leave out is left out here too.</p>
+      <p>This is what you could run today. It uses the same runs as your fitness. If you leave a run out, it’s left out here too.</p>
       <ul>
-        <li><b>Every run is evidence.</b> Pace and average heart rate show how close a run was to race effort. An all‑out run counts as it is, because you can do at least what you did. That is also a floor: a prediction is never slower than what you showed in the last 10 weeks, apart from a small fade. An easier run is scaled up by the effort you had left.</li>
-        <li><b>Hard efforts count up to 6 times as much,</b> and they teach the predictor how much you speed up at race effort. That also makes your easy runs more telling. Slow runs count less than fast ones, since there are many reasons for a slow day and only one for a fast one. So one bad day hardly matters.</li>
-        <li><b>Weight</b> comes from your scale trend, so losing weight moves the predictions between races.</li>
-        <li><b>Longer races</b> add a cost for endurance, based on your km per week over 8 weeks and your longest run in 12 weeks. That’s why the marathon can be slow today and improve a lot just from your build. The size of this cost is a general estimate, not measured on you.</li>
-        <li><b>The range</b> held the true time in about 9 out of 10 tests once there was a hard effort to learn from. From easy runs alone it’s wide and still missed about 1 in 5, usually by guessing too slow. Half and marathon stay the least certain until you’ve raced longer distances.</li>
-        <li><b>How close it was</b> shows what it would have said the day before each hard effort, using only earlier runs. That’s the fair way to judge it, or to compare it with COROS.</li>
+        <li><b>Hard runs count most.</b> The app sees from pace and heart rate how close a run was to race effort.</li>
+        <li><b>You can do at least what you did.</b> A prediction is never much slower than your runs of the last 10 weeks.</li>
+        <li><b>Slow runs count less than fast runs.</b> A bad day has many causes. A fast day has only one.</li>
+        <li><b>Your weight</b> comes from your weight trend.</li>
+        <li><b>For the half and the marathon,</b> your weekly km and your longest run count too. The size of this effect is a general estimate.</li>
+        <li><b>How close it was</b> shows what the app would have predicted the day before each hard run.</li>
       </ul>
-      <p>Tested on simulated runners with known race times: typically 1 to 2% off once there were a 5 km, a 10 km and a half to learn from. Simulated runners are tidier than real ones, so expect more in practice. It can’t see heat, wind, hills on race day or pacing mistakes. A max HR that’s set too high makes your efforts look easier than they were and the predictions too fast.</p>` },
-    { id: 'g-goals', t: 'Monthly km goals and the ramp', b: `
+      <p><b>How sure is it?</b> With only easy runs, the range is wide and the guess is rough. In tests on simulated runners it was 1 to 2% off after a 5 km, a 10 km and a half. Expect more with real runs. The app doesn’t know about heat, wind or hills on race day.</p>` },
+    { id: 'g-load', t: 'Training load, training base and fatigue', b: `
+      <p><b>Training load</b> is one number for each workout. It combines how long and how hard you trained. Hard minutes count much more than easy minutes.</p>
       <ul>
-        <li>Type a goal into any month from your plan start to race month. Leave it empty for no goal. Goals save automatically.</li>
-        <li><b>Recalibrate:</b> if a finished month came in below 90% of its goal, the next month asks you to recalibrate and suggests at most what you really ran plus 25%. One tap sets it, or type your own number. It waits until you’ve imported data from after the month ended, and it disappears once the goal is low enough. Later months may then show up as steep, which means they should come down too.</li>
-        <li><b>Under each month:</b> <i>hit</i> or a % for past months, and the average week for months to come. A goal is called <i>steep</i> when it is over 30% (and 20+ km) above the higher of the previous two months, so returning to your level after an easier month isn’t flagged.</li>
-        
-        <li><b>Suggest ramp</b> starts from your last 4 weeks (at least 40 km/month), grows geometrically (capped at +20%/month) toward a peak in the two months before race month (about 200 km/month for a marathon, 150 for a half, 120 for a 10 km, 100 for a 5 km), puts an easier month every fourth month, and sets race month to ~60% of peak (taper plus the race). It only fills months from now onward. Edit anything you like.</li>
-      </ul>` },
-    { id: 'g-weekly', t: 'Weekly targets', b: `
-      <p>Weekly targets are calculated from your monthly goals, so you only plan months and still get a number for every week.</p>
-      <ul>
-        <li><b>How a month is split:</b> each day gets a share of the month’s goal. Normal days count fully. Days in the <b>down week</b>, the last full Monday–Sunday week inside the month, count 70% (60% or 80% selectable). The plan’s first month has no down week, and the week right before the taper isn’t a down week either, because the taper follows.</li>
-        <li><b>Taper:</b> the last 2–4 Monday–Sunday weeks before race day step down. With 4 weeks: about 85%, 70%, 55% and 35% of a normal week, the last being race week. The race itself isn’t included in the target.</li>
-        <li><b>Weeks spanning two months</b> add up their days’ shares from both months. Every month’s weekly shares add up exactly to its monthly goal.</li>
-        <li><b>Start:</b> days before your “Use data from” date don’t get a share, so a goal for a partial first month is spread over the remaining days.</li>
-        <li><b>Overrides:</b> pick a week on the road (Week screen, or Run, Plan) and type your own number; clear it to return to the calculated value. An override changes only that week, so the month’s total may then differ from its goal.</li>
-        <li><b>Never make up missed km.</b> If a week falls short, carry on with the next week’s target. The weekly review notes when you run well over a down or taper week, because those easier weeks are when your body absorbs the training.</li>
-      </ul>` },
-    { id: 'g-model', t: 'The aerobic fitness model', b: `
-      <p><b>The question it answers:</b> how fast can you run at a fixed heart rate (default 150 bpm), once you remove things that aren’t fitness?</p>
-      <p><b>Physiology behind it:</b></p>
-      <ul>
-        <li>Heart rate above resting rises roughly in proportion to oxygen use (the % heart‑rate‑reserve ≈ % VO₂‑reserve relationship).</li>
-        <li>The oxygen cost of running a kilometre is roughly proportional to body mass. Weighted‑vest studies find metabolic cost rising about 1% per 1% of added mass.</li>
-        <li>So for each run, the model converts your speed and average HR into the speed you’d hold at the reference HR and at today’s weight: <code>y = ln(speed) + γ·ln(mass/mass_today) − ln((HR − HR_rest)/(HR_ref − HR_rest))</code>.</li>
+        <li><b>Training base</b> is your average load over about 6 weeks. It shows what your body is used to. COROS calls this Base Fitness.</li>
+        <li><b>Fatigue</b> is your average load over about 7 days. It shows how tired your training makes you.</li>
       </ul>
-      <p><b>What it corrects for:</b> run duration (heart rate drifts up in longer runs), elevation gain per km and temperature when your export contains them, and outliers. These effects are estimated from your own data, not assumed.</p>
-      <p><b>How it’s fitted:</b> fitness over time is a smooth curve (a penalised spline with knots every two weeks). How smooth is chosen automatically by generalised cross‑validation. Robust (Huber) regression down‑weights runs that don’t fit, like intervals, GPS glitches or a bad day. 150 bootstrap refits give the 90% bands.</p>
-      <p><b>Body weight for each run</b> comes from your smoothed scale trend. Before your first weigh‑in it is interpolated from your profile weight on the date you entered it, so weight you lost before the scale isn’t counted as fitness. After your latest weigh‑in it is held at the last value.</p>
-      <p><b>Starting assumptions:</b> the effects of run length, hills and heat begin from physiological priors (about −3% speed per e‑fold of duration, −0.3% per m/km of climb, −0.2% per °C above 15) and are then updated by your data. This matters because long runs and fitness both increase through a training block. Without priors, the model can’t tell them apart and may credit longer runs’ extra heart rate drift to lower fitness, or the reverse. In tests on 40 simulated athletes, 8‑week fitness changes were estimated within about ±0.7 percentage points, and the 90% ranges contained the true value 90% of the time.</p>
-      <p><b>Heart rate per run:</b> normally taken from the average stored with the workout. Some apps store only the individual heart‑rate samples. Then the dashboard calculates the average itself from the samples recorded during the run: time‑weighted, so irregular sampling doesn’t skew it, and only if the samples cover at least half the run. Such runs are noted as such when you open the run. If the same run was recorded twice, the records are combined, and a stored average beats a calculated one.</p>
-      <p><b>Your control per run</b> (open a run under Run, Runs): each run with heart rate is <b>automatic</b>, <b>counted fully</b> or <b>left out</b>.</p>
-      <ul><li><b>Automatic:</b> a run that doesn’t fit the pattern of your other runs (much faster or slower than expected for its heart rate) gets <b>less weight</b>, and the run shows how far off it was. This is relative to your other runs, so it can change when the model refits; it isn’t a reliable way to spot interval sessions.</li><li><b>Count fully:</b> for a normal, representative run that just looked off. The model refits with that run at full weight.</li><li><b>Leave out:</b> for intervals, very hilly or hot runs, runs with many stops, and heart‑rate or GPS glitches. Their average pace and heart rate don’t reflect steady aerobic fitness (heart rate lags behind fast reps, and averages mix warm‑up, reps and recovery). Runs you leave out still count for km, sessions, training load and the fitness and fatigue chart; they only stay out of this model.</li><li>Choose <b>Automatic</b> again at any time. Your choices are saved and included in backups.</li></ul>
-      <p><b>Indoor runs:</b> the app reads the indoor flag that comes with each workout in Apple Health. Without GPS, treadmill pace is less certain and can be off in the same direction every time. So an indoor run counts half, and the model learns how your indoor pace compares with your outdoor pace at the same heart rate and takes that difference out. It needs at least 6 outdoor runs to compare with; until then indoor runs wait. After a stretch of only indoor runs the range around your fitness gets wider, because it can’t be checked outdoors. Correct the distance on your watch after a treadmill run, and choose <b>Count fully</b> if you trust it.</p>
-      <p><b>Runs it skips:</b> under 3 km or 15 minutes, no heart rate, average HR within 25 bpm of resting or above 97% of max, and implausible paces. Run, Runs shows which runs were used and why others weren’t.</p>
-      <p><b>Reading the chart:</b> the blue line is fitness alone (everything rescaled to today’s weight). The dashed line is what the model says you’d actually have run then, at your weight on that date. Grey dots are individual runs after standardisation; × marks runs given less weight.</p>
-      <p><b>Limits:</b> it’s only as good as the HR data. Wrist HR spikes, or runs where you stopped a lot, add noise. Expect the model to need 10+ qualifying runs over 4+ weeks before it appears, and 2–3 months before trends are trustworthy.</p>` },
-    { id: 'g-load', t: 'Training load, fitness and fatigue', b: `
-      <p>Each workout’s load is <b>Banister TRIMP</b>: duration × heart‑rate reserve × 0.64·e<sup>1.92·HRR</sup> for men (0.86·e<sup>1.67·HRR</sup> for women, set in Settings), where HRR = (avg HR − resting)/(max − resting). Harder minutes count exponentially more. Workouts without HR get an estimate by sport, and days with logged lifts but no COROS session add a small fixed load.</p>
-      <p><b>Fitness</b> is a 42‑day exponentially weighted average of daily load; <b>fatigue</b> is the 7‑day version. Fitness rising steadily with fatigue above it means you’re building. A big gap (fatigue far above fitness) means you’re carrying a lot of recent load.</p>` }
+      <p><b>How to read them:</b></p>
+      <ul>
+        <li><b>Fatigue a little above your base:</b> you build up.</li>
+        <li><b>Fatigue far above your base:</b> take a few easy days.</li>
+        <li><b>Fatigue below your base:</b> you recover. That’s what you want before a race.</li>
+      </ul>
+      <p>These two numbers aren’t the same as your <a href="#" data-toc="g-model">fitness</a>, which is your pace at 150 bpm.</p>
+      <p><b>The calculation:</b> minutes × share of heart‑rate reserve × 0.64·e<sup>1.92 × share</sup> (Banister TRIMP; for women 0.86 and 1.67). A workout without heart rate gets an estimate for its sport.</p>` }
   ]},
   { group: 'Body', items: [
-    { id: 'g-weight', t: 'Trend weight (Kalman smoother)', b: `
-      <p>Scale readings swing ±0.5–1 kg day to day from water, food and glycogen. The trend line separates that noise from real change using a <b>Kalman filter and smoother</b> with a level‑and‑slope model:</p>
+    { id: 'g-recomp', t: 'Composition', b: `
+      <p>This page has two switches. <b>Change</b> sets the period for your body fat, your muscle and the matrix. <b>Trends</b> sets the period for the three charts. If you have less data than that, the app uses all of it.</p>
       <ul>
-        <li><b>Which source wins:</b> on any day the Withings file has a weigh‑in, its weight and body fat are used, even if Apple Health also has values. Withings is the original source, and this keeps weight, fat, muscle and water from the same weigh‑in. Apple Health fills days missing from the Withings file, for example days after your latest Withings export. Settings, Data shows how many days came from each.</li>
-        <li>If you weigh in more than once a day, the <b>first (morning) reading</b> is used, both from Apple Health and the Withings export, because evening readings include the day’s food and fluids.</li>
-        <li>The <b>noise level</b> of your scale and body is estimated from your own readings (shown as “scale noise”).</li>
-        <li><b>Outliers</b> more than 4 standard deviations off the trend (someone else on the scale, a typo) are rejected and marked ×, unless they repeat, which means a real change.</li>
-        <li>The smoother uses readings before and after each day, so the line doesn’t lag like a moving average.</li>
-        <li>The <b>rate</b> (kg/week and %/week) comes from the model’s slope, with a 90% range. If the range includes zero, you can’t yet tell gaining from losing.</li><li>If you haven’t weighed in for more than two weeks, you see your last trend value with its date instead of a current estimate.</li><li><b>BMI</b> = trend weight ÷ height². It ignores muscle, so for a muscular runner it overstates fatness; body fat and muscle are more informative.</li>
+        <li><b>Body fat</b> is the share of fat in your body. It can differ a little from Withings, because the app corrects for water.</li>
+        <li><b>Muscle</b> is the change in kg, <a href="#" data-toc="g-muscle">without water</a>.</li>
+        <li><b>The matrix</b> shows the chance of each of the four outcomes. The true change lies in the outline 9 times out of 10. If the shape is close to a middle line, that part hardly changed.</li>
+        <li><b>The charts</b> show each reading as a dot and your trend as a line. Above each chart you see the change per week and its range.</li>
+        <li><b>Month by month:</b> body fat is the level at the end of the month. Fat, muscle and weight are changes in kg.</li>
       </ul>
-      <p><b>Guideline:</b> for losing fat while training for a marathon and keeping muscle, slow rates (around 0.25–0.75% of body weight per week) are generally recommended. A flag appears only when the whole 90% range is faster than 1%/week.</p>` },
-    { id: 'g-comp', t: 'Body fat, fat mass and lean mass', b: `
-      <p>Smart scales estimate body fat with bioelectrical impedance, which is strongly affected by hydration, recent exercise and foot contact. Single readings can be off by several percent; trends over weeks are far more useful.</p>
-      <p>Each day with both readings gives fat mass = weight × body fat % and lean mass = weight − fat (or the scale’s own lean mass if it reports one). Fat, lean and muscle mass each get their own Kalman trend with a 90% band. Readings taken when body water was out of its normal range are set aside first (see <a href="#" data-toc="g-water">body water</a>).</p>` },
-    { id: 'g-muscle', t: 'Muscle, and what is only water', b: `<p>Withings doesn’t measure muscle. It takes everything that isn’t fat and calls 95% of it muscle, water included. So a day with less water looks like a day with less muscle.</p><p>The export also has your body water, and its share of your lean mass moves a little every day. The app uses that:</p><ul><li><b>Likely muscle</b> is what your muscle would be at your usual share of water. If you lose 1 kg of “muscle” and more than about 0.7 kg of it is water, the excess doesn’t count as muscle. The same goes for extra water, for example when you start taking creatine.</li><li>It needs 10 readings with body water. Until then you see the scale’s own number.</li><li>It’s an estimate from one measurement, not a scan. If the scale is off by the same amount every day, this can’t see it. How strong you are and your waist are good second opinions.</li></ul><p>All trends are smoothed with a 90% range. The weekly observations warn you when that whole range is below zero over 4 weeks.</p>` },
-    { id: 'g-water', t: 'Body water and the hydration filter', b: `<p>Scales estimate body composition by passing a tiny current through you. Water conducts it, so when you’re dehydrated (after a long run, a hot day, alcohol) the scale overestimates body fat and underestimates muscle, and the reverse happens when you’re over‑hydrated.</p><ul><li>Body water % comes from the Withings export (“hydration”, converted to % of weight).</li><li>The dashboard compares each morning with your own normal (61‑day rolling median). Mornings more than 2.5 robust SDs away (at least 0.8 percentage points) are flagged.</li><li>On flagged mornings, the body fat and muscle readings are <b>set aside</b>, excluded from the fat, lean and muscle trends. The weight reading is still used.</li><li>Flagged mornings show as × on the body water and muscle/fat charts, and the weekly review notes them.</li></ul>` },
-    { id: 'g-recomp', t: 'Body fat, muscle and recomposition', b: `
-      <p>Body, Composition has two switches with 3 months, 6 months, 1 year or everything. The top one sets the period for body fat, muscle and the matrix, the one at Trends only the charts. If you have less data than the period, it uses everything since you started; the dates under Recomposition show which. Single months are in the table at the bottom.</p>
+      <p><b>The words the app uses:</b></p>
       <ul>
-        <li><b>Body fat</b> as a share of your body at your usual water level. It can differ a few tenths from Withings, which doesn’t correct for water.</li>
-        <li><b>Muscle</b> is the change in kg with water taken out (<a href="#" data-toc="g-muscle">how that works</a>). It covers everything that isn’t fat or bone, but organs and blood hardly change, so a real drop is mostly muscle. The ± holds the true change 9 times out of 10.</li>
-        <li><b>The matrix</b> shows the chance of all four outcomes. The outline holds the true change 9 times out of 10. Close to a middle line means that part hardly changed, even if its percentage looks high. In words: “slightly down” is less than 0.7 kg, “about the same” is too small to matter, and “unclear” could still be a real change either way.</li>
-        <li><b>The charts</b> show weight, fat and muscle in kg: a dot for each reading, the trend line, and a band that holds the trend 9 times out of 10. They have their own range: 3 months, 6 months, 1 year or everything. Above each chart you see the pace per week with its 90% range (for weight your current pace, for fat and muscle the last 4 weeks) and how certain today’s trend value is.</li>
+        <li><b>Slightly down:</b> a loss of less than 0.7 kg.</li>
+        <li><b>About the same:</b> any change is too small to matter.</li>
+        <li><b>Unclear:</b> it could go either way.</li>
       </ul>
-      <p>The chances account for the noise in your readings, for errors in fat and muscle that go together, and for what is physically plausible: about 1 kg of fat and 0.5 kg of muscle a month. In simulated months with known truth, the stated chances were right to within about 5 to 7 percentage points.</p>` },
-    { id: 'g-stand', t: 'Standing heart rate', b: `<p>The Withings scale measures your heart rate while you stand on it at each weigh‑in. Because it’s taken at the same time and in the same position every morning, it’s a consistent daily recovery signal, complementing the overnight resting HR from COROS.</p><ul><li><b>Where it comes from:</b> the Withings export’s bp.csv, which lists the heart rate the scale measured at each weigh‑in. It is matched to your weigh‑ins by exact time, so readings from a blood‑pressure monitor wouldn’t be mixed in. If your Withings account also syncs to Apple Health, the same values arrive that way too.</li><li>The 7‑day average is compared with the median of the previous 60 days.</li><li>More than max(3 bpm, 1 robust SD) above baseline is flagged. Accumulated fatigue, illness, poor sleep, dehydration and alcohol are common causes.</li><li>It is only recognised when the heart‑rate source in Apple Health is Withings.</li></ul>` },
-    { id: 'g-bodycheck', t: 'Visceral fat, BMR and metabolic age', b: `<p>Your Withings scale estimates these at every weigh‑in, and the Withings export includes them (in other.csv), so they are imported automatically with each Withings import.</p><ul><li><b>Visceral fat index</b> estimates fat around your organs, a long‑term health marker. It changes slowly, so look at the trend over months. You see the latest value and the change since about a month earlier.</li><li><b>BMR</b> (calories burned at rest) and <b>metabolic age</b> are calculated by Withings from your weight, body composition and age, so they mostly mirror the other charts.</li><li><b>By hand:</b> if a value is missing (for example from a different scale), you can add it manually. On a date with an imported value, the imported value is used.</li></ul>` },
-    { id: 'g-hrv', t: 'HRV (heart rate variability)', b: `
-      <p>Apple Health stores HRV as SDNN in milliseconds. Higher than <i>your own</i> normal generally means better recovery; values differ hugely between people, so only compare yourself to yourself.</p>
+      <p>Fat, muscle and weight don’t add up exactly. The rest is mostly water.</p>` },
+    { id: 'g-muscle', t: 'Muscle without water', b: `
+      <p>Your scale doesn’t measure muscle. It takes everything that isn’t fat and calls 95% of it muscle. That includes your body water.</p>
+      <p>So on a day with less water, the scale shows less muscle. The app corrects this. It calculates your muscle at your usual share of water.</p>
       <ul>
-        <li>HRV is analysed on a <b>log scale</b>, standard practice because it is skewed.</li>
-        <li><b>Baseline</b> = median of the 60 days before the latest week. <b>Normal range</b> = baseline ± the smallest worthwhile change (0.5 × your robust SD), the approach used in endurance‑sport HRV monitoring.</li>
-        <li>The 7‑day average is compared with that range: <i>below normal</i> gets a note, more than 1 SD below gets a flag.</li>
-        <li>Needs about 3 weeks of data before the first status appears.</li>
-      </ul>
-      <p>COROS doesn’t list HRV among the data it syncs to Apple Health, so with your current setup these sections will likely stay empty. They activate automatically if HRV ever appears in an export.</p>` },
-    { id: 'g-rhr', t: 'Resting heart rate', b: `<p><b>Where it comes from:</b> your watch writes a daily resting heart rate to Apple Health (COROS and Apple Watch both do). For days without a resting HR value, the dashboard estimates one from your watch’s overnight samples: the average of the lowest 20% of readings recorded before 7am (at least 12 samples needed). This is lower than an awake resting HR, but it is measured the same way every night, so its trend is reliable.</p><p>The 7‑day average is compared with the median of the previous 60 days. A rise of more than max(3 bpm, 1 robust SD) is flagged. Common causes: accumulated fatigue, illness coming on, poor sleep, heat, alcohol and stress. A slowly falling resting HR over months is a typical sign of improving aerobic fitness.</p>` },
-    { id: 'g-sleep', t: 'Sleep', b: `<p>Sleep per night is attributed to the date you wake up: every segment is assigned by its start time + 12 hours, so segments before and after midnight belong to the same night. Segments starting between 11:00 and 18:00 are treated as naps and not counted. If several sources recorded the same night, the one with the most sleep is used, so time isn’t counted twice. Time awake and time only “in bed” are excluded when stages are available. The weekly check flags an average under 7 hours.</p>` },
-    { id: 'g-leanvo2', t: 'VO₂ max and lean‑mass VO₂ max', b: `
-      <p>COROS estimates VO₂ max in ml of oxygen per kg of <i>total</i> body weight per minute. Because it divides by total weight, losing fat raises it even when your heart and muscles haven’t changed.</p>
-      <p><b>Lean‑mass VO₂ max</b> = VO₂ max × trend weight ÷ smoothed lean mass: oxygen uptake per kg of lean tissue. It only rises with real aerobic adaptation. <b>Absolute VO₂ max</b> (L/min) = VO₂ max × weight ÷ 1000, your total aerobic engine size.</p>
-      <p><b>Where the values come from:</b> COROS doesn’t send VO₂ max to Apple Health, so copy the value from the COROS app under Body, Health, ideally once a month, on any date. If an export does contain a VO₂ max for a date (for example from an Apple Watch), the exported value is used and your entry for that date is ignored; your entries fill all other dates. The chart marks which is which. Once you’ve started entering values, the weekly review reminds you if the last entry is more than 5 weeks old.</p><p>Watch VO₂ max values are estimates from pace and heart rate, not lab tests, and different watches calculate them differently, so compare values from the same watch. Trends matter more than the number. Lean‑mass VO₂ max needs at least 3 VO₂ max values that fall within your scale data.</p>` }
-  ]},
-  { group: 'Body × Run', items: [
-    { id: 'g-split', t: 'Where your pace change came from', b: `
-      <p>Using the fitness model, the change in your pace at the reference HR between two dates is split exactly into two parts:</p>
-      <ul>
-        <li><b>Fitness:</b> how much faster you’d be at the <i>old</i> weight because the model’s fitness curve moved.</li>
-        <li><b>Weight:</b> the extra change from going from the old to the new weight at the new fitness level.</li>
-      </ul>
-      <p>The fitness part has a 90% bootstrap range. The weight part depends on γ, the body‑mass sensitivity. Lab studies support γ ≈ 1 (1% lighter ≈ 1% less energy per km), but those add weight in a vest for one session. Months of real fat loss may help somewhat less, so the result at γ = 0.7 is also shown.</p>
-      <p><b>Before the scale:</b> if a window starts before any known weight (no scale data and no dated profile weight), it is shortened to start where weight is known, because weight and fitness can’t be separated before that. If your profile weight is dated before the first weigh‑in, weight in between is interpolated and the split notes this.</p>
-      <p><b>When to trust it:</b> the weight part is only meaningful once your trend weight has moved by at least ~1 kg (≈ 4–5 s/km at your pace). Below that, run‑to‑run noise is bigger than the effect, and the dashboard says so. Use longer windows (12 weeks, All) for more reliable splits.</p>` },
-    { id: 'g-morning', t: 'Morning‑after effect', b: `<p>Each weigh‑in is compared with the smoothed trend and grouped by what you did the day before: long run, hard session (top 20% of your daily loads), other training or rest. Long and hard sessions make you store extra water with glycogen, so the next morning’s reading is often higher. A 90% bootstrap range shows whether the long‑run vs rest‑day difference is real. Knowing your typical bump stops you from misreading a post‑long‑run weigh‑in as fat gain.</p>` },
-    { id: 'g-raterec', t: 'Weight‑change rate vs recovery', b: `<p>Days are grouped by how fast your trend weight was changing (from the Kalman slope), and average resting HR, standing HR (bpm vs baseline) and HRV (% vs baseline, if available) are compared across groups. If faster loss coincides with higher resting or standing HR, or lower HRV, the energy deficit may be affecting recovery from training. The table needs at least two weeks in two different rate groups. For a formal test, see the matching presets in Correlations.</p>` },
-    { id: 'g-blocks', t: 'Lean mass vs strength frequency', b: `<p>Your history is cut into consecutive 4‑week blocks, ending today. For each block: change in smoothed lean and fat mass, number of strength sessions (COROS plus logged lift days) and run km. Over months this shows whether blocks with more strength work preserve or build lean mass during the marathon build. Scale lean‑mass estimates are noisy, so look for consistent direction across several blocks.</p>` }
-  ]},
-  { group: 'Strength', items: [
-    { id: 'g-strength', t: 'Max pull‑ups, max dips and other lifts', b: `
-      <ul>
-        <li>COROS strength mode records your sets, reps and weights in the COROS app, but Apple Health only receives the session itself (time, heart rate, calories). Apple Health has no place for sets and reps, so the dashboard can’t read them from the export.</li>
-        <li><b>Log a max set:</b> after a session, pick Pull‑ups or Dips and enter the reps of your best single set at bodyweight, with no added weight and no band or machine assistance. Logging the same exercise twice on one day keeps the higher number.</li>
-        <li><b>The cards:</b> the big number is your latest session’s best set, with the change vs the previous session. Below it is your all‑time best and the date you set it. “New best” appears when the latest session beats everything before it.</li>
-        <li><b>Charts:</b> best set per session over time; the dotted line marks your all‑time best.</li>
-        <li><b>Other lifts (optional):</b> under “Log other lifts”, record weighted exercises to get an estimated 1‑rep max (Epley: kg × (1 + reps/30), best set per day; most reliable for 1–10 reps). Weighted pull‑ups and dips go here and don’t affect the bodyweight max cards.</li>
-        <li>Strength sessions per week combine COROS strength workouts with days where you logged a lift but COROS recorded no session.</li>
+        <li>The correction needs 10 readings with body water. It’s only used if it doesn’t make the readings jump around more.</li>
+        <li>The number still includes your organs and blood. These hardly change. So a real drop is mostly muscle.</li>
+        <li>It stays an estimate. Your strength and your waist are good second opinions.</li>
       </ul>` },
-    { id: 'g-relstr', t: 'Weight‑adjusted reps (relative strength)', b: `
-      <p>Pull‑ups and dips move your body weight, so losing weight makes them easier without any change in strength. To separate the two, each max set is converted to the reps you’d expect at <b>today’s</b> weight, holding your absolute strength constant.</p>
+    { id: 'g-comp', t: 'Body fat', b: `
+      <p>The scale sends a small current through your body and estimates your fat from it. One reading can be wrong by several percent. The trend over weeks is much better.</p>
+      <p>Fat in kg is your weight × your body fat %. The app doesn’t use readings from days on which your <a href="#" data-toc="g-water">body water</a> was unusual.</p>` },
+    { id: 'g-water', t: 'Body water', b: `
+      <p>Your body fat and muscle readings depend on your body water. If you’re dehydrated, the scale shows too much fat and too little muscle.</p>
+      <p>The app compares each morning with your normal body water. If it’s far off, the app sets the fat and muscle readings of that day aside. Your weight still counts.</p>` },
+    { id: 'g-weight', t: 'Weight trend', b: `
+      <p>Your weight goes up and down by 0.5 to 1 kg a day, because of water and food. The trend shows the real change behind it.</p>
       <ul>
-        <li>Absolute strength is estimated with the Epley formula on the mass you move: body weight × (1 + reps ÷ 30).</li>
-        <li>Reps at today’s weight = 30 × (that strength ÷ today’s weight − 1). Example: 5 reps at 85 kg is about 6.3 reps at 82 kg.</li>
-        <li>Pull‑ups and dips don’t move your entire body weight (hands and forearms stay put), but that fraction cancels out of the calculation, so it doesn’t affect the result.</li>
-        <li>Records shows your latest and best sets adjusted to today’s weight. The chart adds a dashed “at today’s weight” line next to your actual reps. If the dashed line rises, you got stronger, not just lighter.</li>
-        <li>Body weight per session comes from your smoothed scale trend (or your profile weight before the scale). Epley is least accurate above ~12 reps, so treat high‑rep adjustments as approximate.</li>
+        <li><b>Change per week</b> comes with a 90% range. If the range includes zero, you can’t tell yet whether you gain or lose.</li>
+        <li><b>Which reading counts:</b> the first one of the day. Withings goes before Apple Health.</li>
+        <li><b>Crosses</b> are readings that can’t be right, for example someone else on the scale.</li>
+        <li><b>BMI</b> is your weight divided by your height squared. It doesn’t know the difference between fat and muscle.</li>
+      </ul>
+      <p>If you want to keep your muscle, lose 0.25 to 0.75% of your weight a week. The app warns you above 1%.</p>
+      <p><b>The calculation:</b> a Kalman smoother with a level and a slope. It estimates from your own readings how noisy they are. It uses the readings before and after each day, so the line doesn’t lag behind.</p>` },
+    { id: 'g-rhr', t: 'Resting heart rate', b: `
+      <p>Your watch measures it every day. The app compares your average of 7 days with your normal of the last 60 days.</p>
+      <p>The app warns you when it’s at least 3 bpm above normal. Common causes are fatigue, illness, poor sleep, heat, alcohol and stress. If it slowly falls over months, your fitness is probably improving.</p>
+      <p>If a day has no value, the app estimates one from your heart rate at night.</p>` },
+    { id: 'g-stand', t: 'Standing heart rate', b: `
+      <p>Your scale measures your heart rate while you stand on it. It’s always the same moment and the same position. That makes it a good daily check of your recovery.</p>
+      <p>The app compares your average of 7 days with your normal of the last 60 days. It warns you when it’s at least 3 bpm above normal.</p>` },
+    { id: 'g-sleep', t: 'Sleep', b: `
+      <p>A night counts for the day on which you wake up. Time awake in bed doesn’t count. Naps between 11:00 and 18:00 don’t count.</p>
+      <p>If two apps recorded the same night, the app uses the one with the most sleep. It warns you when your average is below 7 hours.</p>` },
+    { id: 'g-hrv', t: 'Heart rate variability (HRV)', b: `
+      <p>COROS doesn’t send HRV to Apple Health, so this stays empty. It starts by itself if HRV appears in an export.</p>
+      <p>A higher value than your own normal usually means good recovery. Don’t compare yourself with other people.</p>
+      <p><b>The calculation:</b> the app compares your 7‑day average with your median of 60 days, on a log scale. Your normal range is half a standard deviation either way.</p>` },
+    { id: 'g-leanvo2', t: 'VO₂ max', b: `
+      <p>VO₂ max is how much oxygen you can use per kg of body weight. COROS estimates it, but doesn’t send it to Apple Health. Copy it from the COROS app once a month.</p>
+      <p>If you lose fat, your VO₂ max goes up, even if your heart and muscles stay the same. So the app also shows two other numbers:</p>
+      <ul>
+        <li><b>Per kg of lean mass:</b> this only goes up when your body really gets better at using oxygen. Lean mass is everything except fat.</li>
+        <li><b>In litres per minute:</b> the total size of your engine.</li>
+      </ul>
+      <p>Only compare values from the same watch.</p>` },
+    { id: 'g-bodycheck', t: 'Visceral fat, BMR and metabolic age', b: `
+      <p>Withings estimates these at each weigh‑in. The app imports them.</p>
+      <ul>
+        <li><b>Visceral fat</b> is the fat around your organs. It changes slowly, so look at it over months.</li>
+        <li><b>BMR</b> is the energy your body uses at rest.</li>
+        <li><b>Metabolic age</b> compares your BMR with the average for your age.</li>
       </ul>` }
   ]},
-  { group: 'Correlations', items: [
-    { id: 'g-corr', t: 'How correlations are tested', b: `
-      <p>By default every paired day in your history is used (the <b>All</b> range); 90d, 6m and 1y restrict the analysis to recent data. Metrics named “7‑day avg” or “7‑day sum” are rolling values for each day, not a shorter analysis window. Each point is one day: X on that day and Y on the same day, next day or 2 days later. Several safeguards stop it from finding patterns that aren’t there:</p>
+  { group: 'Strength', items: [
+    { id: 'g-strength', t: 'Pull‑ups, dips and other lifts', b: `
       <ul>
-        <li><b>Spearman rank correlation (ρ)</b> instead of plain correlation, so single extreme days can’t drive the result.</li>
-        <li><b>Remove slow trends</b> (on by default): each metric is compared with its own 61‑day rolling median first. Otherwise two things that both drift over months, like fitness rising while weight falls, look correlated even when day‑to‑day they’re unrelated.</li>
-        <li><b>Honest uncertainty:</b> daily data is autocorrelated (today resembles yesterday), so 180 days are not 180 independent observations. The 90% interval is the wider of a moving‑block bootstrap and a Fisher interval using the effective sample size. The “≈ N independent” note shows that number.</li>
-        <li>The verdict says <i>reliable</i> only if the whole 90% interval is on one side of zero. Size labels: under 0.1 negligible, 0.1–0.3 weak, 0.3–0.5 moderate, above 0.5 strong.</li>
-      </ul>
-      <p>Correlation is not causation, and with 8 presets plus custom pairs, roughly 1 in 10 null relationships can look reliable by chance. Treat findings as hypotheses to test, not facts.</p>` }
+        <li><b>Log a max set:</b> enter the most reps you did in one set. Don’t use extra weight or help.</li>
+        <li><b>New best</b> appears when you beat all your earlier sets.</li>
+        <li><b>Other lifts:</b> enter the weight and the reps. The app estimates the most you could lift once (Epley formula). This works best for 1 to 10 reps.</li>
+        <li>COROS doesn’t send your sets and reps to Apple Health. That’s why you enter them yourself.</li>
+      </ul>` },
+    { id: 'g-relstr', t: 'Reps at today’s weight', b: `
+      <p>Pull‑ups and dips get easier when you lose weight. So more reps don’t always mean that you got stronger.</p>
+      <p>The app converts each set to the reps you would do at today’s weight. For example, 5 reps at 85 kg equal about 6.3 reps at 82 kg.</p>
+      <p>If the dashed line goes up, you really got stronger. Above about 12 reps, the conversion is less exact.</p>` }
   ]},
-  { group: 'Settings, data and privacy', items: [
-    { id: 'g-goal', t: 'Renaming the dashboard and setting your next goal', b: `
+  { group: 'Insights', items: [
+    { id: 'g-split', t: 'Fitness or weight?', b: `
+      <p>This splits the change in your pace at 150 bpm into two parts:</p>
       <ul>
-        <li><b>Appearance</b> (menu, or Settings, App): Light, Dark, or Auto, which follows your phone or computer.</li>
-        <li><b>Name</b> (Settings, App) changes the title at the top.</li>
-        <li><b>Goal time</b> can be typed as h:mm:ss (4:30:00) or mm:ss (25:00). Two‑part times are read as whichever makes sense for the distance (4:30 for a marathon = 4 h 30; 25:00 for a 5 km = 25 min), and the field is rewritten in full so you can see how it was read. Times implying a pace faster than 2:50/km or slower than 15:00/km ask for confirmation.</li>
-        <li><b>Changing the distance converts your goal time</b> to the equivalent for the new distance using Riegel’s formula, T₂ = T₁ × (D₂ / D₁)^1.06 (for example, 4:30:00 for a marathon ≈ 2:10:00 for a half, 58:45 for 10 km and 28:10 for 5 km). A message tells you what it changed to. Overwrite it with your real target.</li>
-        <li><b>Goal race, date, distance and goal time</b> drive the countdown, training phase, goal pace (goal time ÷ distance), goal‑pace HR, the goal‑pace line on the fitness chart and the ramp suggestion. Settings, Race shows the pace and phase dates it is using.</li>
-        <li><b>Plan start</b> is where the road, the monthly goals and the race progress begin.</li>
-        <li><b>After a race:</b> the top bar shows it as done. Enter the next race and distance, then set Plan start to today. Every run, weigh‑in, lift, body check and past monthly goal stays; the fitness model and all trends simply continue.</li>
-      </ul>` },
-    { id: 'g-gamma', t: 'Model settings (γ and reference HR)', b: `<ul><li><b>γ (body‑mass sensitivity):</b> 1.0 follows weighted‑load studies; 0.7 is a conservative assumption that real fat loss helps less. It changes the weight part of the split and the weight standardisation in the fitness model.</li><li><b>Reference HR:</b> the heart rate at which pace is reported (default 150 bpm). Pick something typical of your steady runs; 75–80% of max is common.</li><li><b>Max HR:</b> defaults to 208 − 0.7 × age. If your workouts show a higher maximum, Settings offers to use it. A correct max HR improves load, zones and the model.</li></ul>` },
-    { id: 'g-backup', t: 'Backup, restore and privacy', b: `
+        <li><b>Fitness:</b> how much faster you got without losing weight.</li>
+        <li><b>Weight:</b> how much faster you got because you’re lighter.</li>
+      </ul>
+      <p>The weight part only means something after you’ve lost about 1 kg. Longer periods give a better answer.</p>
+      <p>The app assumes that 1% less weight saves about 1% energy per km. With real fat loss it may be a little less. So it also shows the result for 0.7%.</p>` },
+    { id: 'g-morning', t: 'The morning after a hard session', b: `<p>After a long or hard run, your body holds more water. The next morning you often weigh more. This table shows how much that is for you. It keeps you from taking it for fat.</p>` },
+    { id: 'g-raterec', t: 'Weight loss and recovery', b: `<p>This table compares your resting heart rate in weeks in which you lost weight slowly and quickly. If it’s higher when you lose weight fast, you may be eating too little to recover.</p>` },
+    { id: 'g-blocks', t: 'Muscle and strength sessions', b: `<p>This table shows your muscle, fat, strength sessions and km for each block of 4 weeks. After several months you can see whether more strength work keeps more muscle.</p>` },
+    { id: 'g-corr', t: 'Correlations', b: `
+      <p>This tests whether two things move together, for example your sleep and your resting heart rate. Each dot is one day.</p>
       <ul>
-        <li>Everything is stored in this browser’s local storage, on this device. Nothing is uploaded, and the page works without internet.</li>
-        <li><b>Save a backup</b> stores your sets, goals, settings and (optionally) the imported health data as a .json file. On an iPhone it opens the share sheet; choose Save to Files. <b>Restore</b> loads it back, for example to move between your phone and computer.</li><li><b>On an iPhone</b>, deleting the Home Screen icon deletes its data. Save a backup first.</li>
-        <li>Clearing browser data, using a private window, or switching browsers starts empty. Restore from a backup in those cases.</li>
-        <li>Very large exports may exceed browser storage. If that happens a banner tells you; the data still works until you close the page.</li>
-      </ul>` },
-    { id: 'g-trouble', t: 'Troubleshooting', b: `
+        <li><b>Reliable</b> means that the whole 90% range is on one side of zero.</li>
+        <li><b>Strength:</b> below 0.1 is nothing. 0.1 to 0.3 is weak. 0.3 to 0.5 is moderate. Above 0.5 is strong.</li>
+        <li><b>Ignore slow trends</b> removes changes over months. Otherwise two things that both change slowly always seem connected.</li>
+      </ul>
+      <p>If two things move together, one doesn’t have to cause the other. About 1 in 10 results looks reliable by chance. You need several months of data.</p>
+      <p><b>The calculation:</b> Spearman rank correlation. The range takes into account that one day looks like the next (block bootstrap and effective sample size).</p>` }
+  ]},
+  { group: 'Settings', items: [
+    { id: 'g-goal', t: 'Your race and the look of the app', b: `
       <ul>
-        <li><b>“export.xml not found” or the zip fails:</b> unzip it on your computer and choose <code>export.xml</code> from the <i>apple_health_export</i> folder.</li>
-        <li><b>A data type shows “None”:</b> check that the source app (COROS or your scale) has Apple Health permission for that type, open the Health app to confirm the data appears there, then export again.</li>
-        <li><b>Duplicate workouts:</b> if two sources record the same session, or the same session appears in two imports, it is kept once: the version with the most data (HR, distance) wins. See <a href="#" data-toc="g-merge">how imports are merged</a>.</li>
-        <li><b>Steps or sleep look doubled:</b> they shouldn’t. For each day or night the source with the highest total is used rather than adding sources together.</li>
-        <li><b>The fitness model is missing:</b> it needs 10+ runs with HR over 4+ weeks, at least 6 of them outdoors if some are indoors. Run, Runs shows why individual runs were left out.</li>
-        <li><b>Numbers look off after changing max HR or resting HR:</b> that’s expected. Load and the model are recomputed from your settings.</li>
-        <li><b>Data disappeared:</b> you probably opened the file from a different folder or browser. Move it back or restore a backup.</li>
+        <li><b>Goal time:</b> type it as 3:45:00 or, for short races, as 25:00.</li>
+        <li><b>If you change the distance,</b> the app converts your goal time. Type your own time if you want another one.</li>
+        <li><b>Plan start</b> is the first day of your plan.</li>
+        <li><b>After your race:</b> enter the next race and set Plan start to that day. All your data stays.</li>
+        <li><b>Appearance:</b> choose Light, Dark or Auto. Auto follows your phone.</li>
+      </ul>
+      <p><b>Phases of a marathon plan:</b> the taper is the last 3 weeks. The peak is the 8 weeks before that. The build is the 12 weeks before that. The base is everything before. For shorter races the phases are shorter.</p>` },
+    { id: 'g-gamma', t: 'Heart rate and model settings', b: `
+      <ul>
+        <li><b>Max heart rate:</b> the most important setting. If your runs show a higher value, the app offers to use it.</li>
+        <li><b>Resting heart rate:</b> comes from your watch. You only need to type it if there’s no data.</li>
+        <li><b>Compare pace at:</b> the heart rate for your fitness, normally 150 bpm. If you change it, your whole history changes with it.</li>
+        <li><b>Effect of body weight (γ):</b> 1.0 means that 1% less weight makes you about 1% faster. 0.7 is a more careful assumption.</li>
       </ul>` },
-    { id: 'g-glossary', t: 'Glossary', b: `
+    { id: 'g-backup', t: 'Backup and privacy', b: `
+      <ul>
+        <li>All your data stays on this device. Nothing is sent anywhere. The app works without internet.</li>
+        <li><b>Save a backup</b> once a month. On an iPhone, tap Save to Files.</li>
+        <li><b>Restore</b> loads a backup. Use it to move to another device.</li>
+        <li><b>Don’t delete the Home Screen icon.</b> That also deletes your data.</li>
+        <li>If you clear your browser data, the app is empty. Restore your backup.</li>
+      </ul>` },
+    { id: 'g-trouble', t: 'If something goes wrong', b: `
+      <ul>
+        <li><b>The import fails:</b> unzip the file and choose <code>export.xml</code>.</li>
+        <li><b>A data type shows “None”:</b> check in the Health app that the data is there. Check that COROS may write it. Then export again.</li>
+        <li><b>There’s no fitness chart:</b> you need 10 runs with heart rate over 4 weeks. Run, Runs shows why a run doesn’t count.</li>
+        <li><b>All your data is gone:</b> on a computer, you probably moved or renamed the file. Move it back or restore a backup.</li>
+        <li><b>You see an old version:</b> close the app and open it again while you’re online. Do this twice if necessary.</li>
+      </ul>` },
+    { id: 'g-glossary', t: 'Words in this app', b: `
       <dl>
-        <dt>90% range / interval</dt><dd>The range that contains the true value with about 90% probability, given the data and model.</dd>
-        <dt>Bootstrap</dt><dd>Refitting a model many times on resampled data to see how much the answer varies.</dd>
-        <dt>Kalman smoother</dt><dd>A statistical method that estimates a hidden true value (like your real weight) from noisy measurements, using all readings before and after each day.</dd>
-        <dt>Penalised spline</dt><dd>A flexible smooth curve whose wiggliness is limited by a penalty chosen from the data.</dd>
-        <dt>Huber / robust regression</dt><dd>Fitting that down‑weights points far from the pattern, so outliers don’t distort the result.</dd>
-        <dt>HRR (heart‑rate reserve)</dt><dd>Max HR minus resting HR; intensity is expressed as a fraction of it.</dd>
-        <dt>TRIMP</dt><dd>Training impulse: a load score combining duration and heart‑rate intensity.</dd>
-        <dt>SWC</dt><dd>Smallest worthwhile change, 0.5 × the normal day‑to‑day spread; changes smaller than this are treated as noise.</dd>
-        <dt>Spearman ρ</dt><dd>Correlation computed on ranks; robust to outliers and non‑linear but consistent relationships.</dd>
+        <dt>Fitness</dt><dd>Your pace at a heart rate of 150 bpm.</dd>
+        <dt>Training load</dt><dd>One number for how long and how hard a workout was.</dd>
+        <dt>Training base</dt><dd>Your average training load over about 6 weeks.</dd>
+        <dt>Fatigue</dt><dd>Your average training load over about 7 days.</dd>
+        <dt>Goal and target</dt><dd>A goal is for a month. A target is for a week.</dd>
+        <dt>Reading</dt><dd>One measurement on one day.</dd>
+        <dt>Trend</dt><dd>The smooth line through your readings.</dd>
+        <dt>90% range, or ±</dt><dd>The true value lies in this range 9 times out of 10.</dd>
+        <dt>Normal range</dt><dd>What’s usual for you, based on your last 60 days.</dd>
+        <dt>Muscle</dt><dd>Everything that isn’t fat or bone, without changes in water.</dd>
+        <dt>Lean mass</dt><dd>Everything that isn’t fat.</dd>
+        <dt>Counts less</dt><dd>The app trusts this run less, because it doesn’t fit your other runs.</dd>
+        <dt>Leave out</dt><dd>You decide that a run doesn’t count for your fitness.</dd>
+        <dt>Set aside</dt><dd>The app doesn’t use a reading, because your body water was unusual that day.</dd>
+        <dt>Heart-rate reserve</dt><dd>Your max heart rate minus your resting heart rate.</dd>
       </dl>` }
   ]}
 ];
@@ -2159,7 +2207,7 @@ function drawRoad(id, o) {
 }
 
 /* ===== Metrics: one definition for every row, cell and detail sheet ===== */
-const vsBase = (d, base) => Math.abs(d) < 0.5 ? `At your baseline of ${f0(base)}` : `${Math.abs(d).toFixed(0)} ${d < 0 ? 'below' : 'above'} your baseline of ${f0(base)}`;
+const vsBase = (d, base) => Math.abs(d) < 0.5 ? `At your normal of ${f0(base)}` : `${Math.abs(d).toFixed(0)} ${d < 0 ? 'below' : 'above'} your normal of ${f0(base)}`;
 const lastIdx = arr => { if (arr) for (let i = arr.length - 1; i >= 0; i--) if (isNum(arr[i])) return i; return -1; };
 const sinceN = (n, k) => Math.max(A.start, n - k + 1);
 const cutTo = (pts, n) => pts.filter(p => p.x <= n);
@@ -2167,7 +2215,7 @@ const kNote = (r, w) => `${sign(r.d, 1)} kg in 4 weeks (${sign(r.lo, 1)} to ${si
 // n: day the value is for. week: weekly summary when the row belongs to a week
 const METRICS = {
   rhr: { name: 'Resting HR', guide: 'g-rhr', unit: 'bpm', get(n) { const r = rhrStatus(A, n); if (!r) return { note: 'Needs about 3 weeks of data' }; const b = baseline(A, 'rhr', n), t = Math.max(3, b.sd || 0); return { v: f0(r.recent), note: vsBase(r.delta, r.base) + (A.rhrSrc.coros > A.rhrSrc.apple ? ', overnight estimate' : ''), cls: r.state === 'high' ? 'bad' : '', band: [r.base - t, r.base + t] }; }, spark: n => cutTo(rollingDays('rhr', sinceN(n, 60), 7), n), min: 8, draw: (id, n0) => drawHR(id, n0, 'rhr') },
-  stand: { name: 'Standing HR', guide: 'g-stand', unit: 'bpm', get(n) { const r = standStatus(A, n); if (!r) { const i = lastIdx(A.standHr); return i >= 0 ? { v: f0(A.standHr[i]), note: `Reading of ${fd(A.start + i)}. Baseline after about 3 weeks` } : { note: 'Comes with the Withings export' }; } const b = baseline(A, 'standHr', n), t = Math.max(3, b.sd || 0); return { v: f0(r.recent), note: vsBase(r.delta, r.base), cls: r.state === 'high' ? 'bad' : '', band: [r.base - t, r.base + t] }; }, spark: n => cutTo(rollingDays('standHr', sinceN(n, 60), 7), n), min: 8, draw: (id, n0) => drawHR(id, n0, 'standHr') },
+  stand: { name: 'Standing HR', guide: 'g-stand', unit: 'bpm', get(n) { const r = standStatus(A, n); if (!r) { const i = lastIdx(A.standHr); return i >= 0 ? { v: f0(A.standHr[i]), note: `Reading of ${fd(A.start + i)}. Your normal range follows after about 3 weeks` } : { note: 'Comes with the Withings export' }; } const b = baseline(A, 'standHr', n), t = Math.max(3, b.sd || 0); return { v: f0(r.recent), note: vsBase(r.delta, r.base), cls: r.state === 'high' ? 'bad' : '', band: [r.base - t, r.base + t] }; }, spark: n => cutTo(rollingDays('standHr', sinceN(n, 60), 7), n), min: 8, draw: (id, n0) => drawHR(id, n0, 'standHr') },
   hrv: { name: 'HRV', guide: 'g-hrv', unit: 'ms', get(n) { const h = hrvStatus(A, n); if (!h) return { note: A.hrv.some(isNum) ? 'No recent HRV data' : 'COROS doesn’t send HRV to Apple Health' }; return { v: f0(h.recent), note: `${{ low: 'Low', below: 'Below normal', above: 'Above normal', normal: 'Normal' }[h.state]}, your range is ${f0(h.lo)} to ${f0(h.hi)}`, cls: h.state === 'low' ? 'bad' : h.state === 'below' ? 'up' : '', band: [h.lo, h.hi] }; }, spark: n => cutTo(rollingDays('hrv', sinceN(n, 60), 7), n), min: 8, draw: (id, n0) => drawHRV(id, n0) },
   sleep: { name: 'Sleep', guide: 'g-sleep', unit: 'h', get(n, R) { const T = state.settings.targets.sleep; if (R) return R.sleepN ? { v: f1(R.sleep), note: `${plural(R.sleepN, 'night')}, target ${T} h`, cls: R.sleep < 7 ? 'bad' : '' } : { note: 'No sleep data this week' }; const s = win(A, 'sleep', n - 13, n).filter(isNum); return s.length ? { v: f1(mean(s)), note: `${s.filter(h => h >= 7).length} of ${s.length} nights at 7 h or more`, cls: mean(s) < 7 ? 'bad' : '' } : { note: 'No sleep data yet' }; }, spark: n => cutTo(rollingDays('sleep', sinceN(n, 60), 7), n), min: 2, draw: (id, n0) => drawSleep(id, n0) },
   weight: { name: 'Weight', guide: 'g-weight', unit: 'kg', get(n, R) { const i = n - A.start, t = A.trend[i], ri = lastIdx(A.weight.slice(0, i + 1)), raw = ri >= 0 ? A.weight[ri] : null, rt = weightRate(A, n), late = !isNum(t) && ri >= 0 && A.trendLast; const P = state.settings.profile, v = isNum(t) ? t : (late ? A.trendLast : raw) ?? (R ? null : P.weight), bmi = isNum(v) ? v / Math.pow(P.height / 100, 2) : null;
@@ -2177,7 +2225,7 @@ const METRICS = {
   muscle: { name: 'Muscle', guide: 'g-muscle', unit: 'kg', get(n, R) { const P = false; const raw = A.muscleRaw.some(isNum) ? A.muscleRaw : A.leanRaw, K = A.muscleK, end = n - A.start, i = K ? lastIdx(K.level.slice(0, end + 1)) : -1; if (i >= 0) { const r = kRate(K, A, A.start + i, 28), late = i < end; const W_ = bodyBase(A, i); return { v: f1(P ? K.level[i] / W_ * 100 : K.level[i]), note: P ? `${f1(K.level[i])} kg${late ? `, as of ${fd(A.start + i)}` : ''}` : r ? kNote(r) + (late ? `, as of ${fd(A.start + i)}` : '') : 'Trend after about 4 weeks', cls: late ? 'up' : r && r.hi < 0 ? 'bad' : r && r.lo > 0 ? 'good' : '' }; } const r = lastIdx(raw.slice(0, end + 1)); return r >= 0 ? { v: f1(P ? raw[r] / A.weight[r] * 100 : raw[r]), note: `Reading of ${fd(A.start + r)}. Trend after 3 readings` } : { note: 'Comes with the Withings export' }; }, spark: n => A.muscleK ? arrSeries(A.muscleK.level, sinceN(n, 60)).filter(p => p.x <= n) : [], min: 1, draw: (id, n0) => drawMass(id, n0, 'muscle') },
   water: { name: 'Body water', guide: 'g-water', unit: '%', get(n) { const K_ = false, kg = v => { const t = A.trendLast || A.weight[lastIdx(A.weight)]; return K_ ? v / 100 * t : v; }; const w = win(A, 'waterPct', n - 13, n).filter(isNum), i = lastIdx(A.waterPct); return w.length ? { v: f1(kg(median(w))), note: 'Middle value of 14 days' } : i >= 0 ? { v: f1(kg(A.waterPct[i])), note: `Reading of ${fd(A.start + i)}` } : { note: 'Comes with the Withings export' }; }, draw: (id, n0) => drawWater(id, n0) },
   load: { name: 'Load ratio', guide: 'g-acwr', unit: '', get(n, R) { const r = at(A, 'acwr', n), l = R ? R.load : sum(win(A, 'load', n - 6, n)); return isNum(r) ? { v: r.toFixed(2), note: `${r > 1.5 ? 'A spike compared with' : r > 1.3 ? 'Above' : r < 0.8 ? 'Below' : 'In line with'} your last 4 weeks`, cls: r > 1.5 ? 'bad' : r > 1.3 ? 'up' : '', band: [0.8, 1.3], more: `Load this week: ${f0(l)}.` } : { note: A.acwrFrom > n ? `Starts ${fdl(A.acwrFrom)}, after 4 weeks of data` : 'No recent training', more: `Load this week: ${f0(l)}.` }; }, spark: n => arrSeries(A.acwr, sinceN(n, 60)).filter(p => p.x <= n), min: 0.6, draw: (id, n0) => drawRatio(id, n0) },
-  goalhr: { name: 'Goal‑pace HR', guide: 'g-goalhr', unit: 'bpm', get() { const ri = raceInfo(), h = MODEL.ok && ri.goalPace ? MODEL.hrAtPace(MODEL.tmax, MODEL.mAt(MODEL.tmax), ri.goalPace) : null; return isNum(h) ? { v: f0(h), note: `${Math.round(h / A.hrMax * 100)}% of max at ${fmtPace(ri.goalPace)}/km` } : { note: MODEL.ok ? 'Set a goal time in Settings' : 'The fitness model needs more runs' }; }, spark: () => goalHrPts(), min: 8, draw: id => drawGoalHr(id) }
+  goalhr: { name: 'Goal‑pace HR', guide: 'g-goalhr', unit: 'bpm', get() { const ri = raceInfo(), h = MODEL.ok && ri.goalPace ? MODEL.hrAtPace(MODEL.tmax, MODEL.mAt(MODEL.tmax), ri.goalPace) : null; return isNum(h) ? { v: f0(h), note: `${Math.round(h / A.hrMax * 100)}% of max at ${fmtPace(ri.goalPace)}/km` } : { note: MODEL.ok ? 'Set a goal time in Settings' : 'Needs more runs with heart rate' }; }, spark: () => goalHrPts(), min: 8, draw: id => drawGoalHr(id) }
 };
 function goalHrPts() { const ri = raceInfo(); if (!MODEL.ok || !ri.goalPace) return []; const st = Math.max(1, Math.round(MODEL.grid.length / 14)); return MODEL.grid.filter((_, i, g) => i % st === 0 || i === g.length - 1).map(t => ({ x: t, y: MODEL.hrAtPace(t, MODEL.mAt(t), ri.goalPace) })).filter(p => isNum(p.y)); }
 let NEAR = null, NEAR_KEY = '';
@@ -2188,14 +2236,14 @@ function vital(id, n, R) {
 }
 const cell = (id, on, attr) => { const m = METRICS[id], g = m.get(A.end); return `<button class="cell" data-${attr}="${id}" aria-pressed="${on}"><span class="n">${m.name}</span><div class="v">${g.v ?? '–'}${g.v != null ? `<small>${m.unit}</small>` : ''}</div><div class="s ${g.cls || ''}">${g.note}</div></button>`; };
 function metricNote(id) {
-  if (id === 'weight') return 'Dots are weigh‑ins. Crosses are readings rejected as outliers, drawn at the edge if they are far off. The line is the smoothed trend with its 90% range.';
+  if (id === 'weight') return 'Dots are single readings. The line is your trend, with its 90% range. Crosses are readings that can’t be right.';
   if (id === 'fat') return 'Smoothed, with its 90% range. Dots are single readings.';
-  if (id === 'muscle') return A.waterShare ? 'Without water: extra or missing body water doesn’t count as muscle, so this differs from Withings. Smoothed, with its 90% range. Dots are single readings.' : `${A.muscleRaw.some(isNum) ? 'Muscle from the Withings export, water included. After 10 readings with body water, the app separates the two' : 'Lean mass (import the Withings export for muscle)'}. Smoothed, with its 90% range.`;
+  if (id === 'muscle') return A.waterShare ? 'Without water: extra or missing body water doesn’t count as muscle, so this differs from Withings. Smoothed, with its 90% range. Dots are single readings.' : `${A.muscleRaw.some(isNum) ? 'Muscle from your scale, with water. After 10 readings with body water, the app takes the water out' : 'Lean mass (import the Withings export for muscle)'}. Smoothed, with its 90% range.`;
   if (id === 'water') { const k = A.bfUnreliable.size; return `The band is your normal range. On mornings outside it, body fat and muscle readings are set aside, because the scale misreads them when you’re dehydrated or over‑hydrated.${k ? ` ${plural(k, 'morning')} so far.` : ''}`; }
   if (id === 'rhr' || id === 'stand') return `${A.rhrSrc.coros ? `Resting HR on ${plural(A.rhrSrc.coros, 'day')} is estimated from your watch’s overnight heart rate (lowest 20% of samples before 7:00). ` : ''}Standing HR is measured by the scale at each weigh‑in.`;
-  if (id === 'hrv') return A.hrv.some(isNum) ? 'The band is your normal range (60‑day baseline). The line is the 7‑day average.' : '';
+  if (id === 'hrv') return A.hrv.some(isNum) ? 'The band is your normal range. The line is your average of 7 days.' : '';
   if (id === 'load') return 'Last 7 days of training load against the last 28. The band from 0.8 to 1.3 is the comfortable range; above 1.5 counts as a spike.';
-  if (id === 'goalhr') return 'The heart rate your goal pace would take, from the fitness model. Falling means goal pace is getting easier.';
+  if (id === 'goalhr') return 'This is the heart rate you would need at your goal pace today. If it falls, your goal pace gets easier.';
   return '';
 }
 function openMetric(id) {
@@ -2339,10 +2387,10 @@ function runPlan(el) {
     <div class="split2"><section class="block">${head('Months', `<div class="row">${help('g-goals')}<button class="btn sm" data-act="ramp">Suggest ramp</button></div>`)}
       <div class="ladder">${months.map(m => { const g = state.goals[m], a = acts[m] || 0, past = m < cur, prevKey = k => monthKey(keyToNum(k + '-01') - 1), p1 = prevKey(m), p2 = prevKey(p1), prev = Math.max(state.goals[p1] || acts[p1] || 0, state.goals[p2] || acts[p2] || 0), steep = !past && g && prev && g > prev * 1.3 && g - prev > 20, rc = recalibrate(m, acts);
         return `<div class="rung${m === cur ? ' now' : ''}"><span class="mo">${monthName(m).slice(0, 4).trim()}<small>${m === cur ? 'now' : m === rm ? 'race' : past && g ? (a >= g ? 'hit' : Math.round(a / g * 100) + '%') : g ? f0(g / daysInMonth(m) * 7) + '/wk' : m.slice(5) === '01' || m === months[0] ? m.slice(0, 4) : ''}</small></span><span class="ln">${g ? `<i class="g" style="width:${g / top * 100}%"></i>` : ''}${a ? `<i class="x${g && a >= g ? ' hit' : ''}" style="width:${a / top * 100}%"></i>` : ''}</span><span class="ac">${a ? f1(a) : ''}</span><input type="number" inputmode="numeric" min="0" step="5" data-goal="${m}" value="${g ?? ''}" placeholder="–" aria-label="Goal for ${monthName(m)}, km">${rc ? `<span class="recal"><b>Time to recalibrate</b><span>You ran ${f1(rc.ran)} of ${rc.goal} km in ${monthLong(rc.prev)} (${Math.round(rc.ran / rc.goal * 100)}%). Go for ${rc.max} km at most.</span><button class="btn sm" data-recal="${m}:${rc.max}">Set to ${rc.max} km</button></span>` : steep ? '<span class="why">A steep step up from the months before</span>' : ''}</div>`; }).join('')}</div>
-      <div class="row gap" style="justify-content:space-between"><p class="note">Solid is run, pale is the goal. Goals save as you type them.</p><button class="btn danger sm" data-act="goals-clear">Clear goals</button></div></section>
+      <div class="row gap" style="justify-content:space-between"><p class="note">Dark is what you ran. Pale is your goal. The app saves goals as you type.</p><button class="btn danger sm" data-act="goals-clear">Clear goals</button></div></section>
     <section class="block">${head('Weeks', help('g-weekly'))}${any ? `<div id="wk-h"></div><div class="road" id="road2"></div><div class="fields gap" id="wk-e"></div>
       <div class="gap" style="display:grid;gap:12px"><div class="row" style="justify-content:space-between"><span class="f">Down weeks</span>${seg('plan-down', [[60, '60%'], [70, '70%'], [80, '80%']], S.plan.downPct ?? 70, 'Down week')}</div><div class="row" style="justify-content:space-between"><span class="f">Taper</span>${seg('plan-taper', [[2, '2 wk'], [3, '3 wk'], [4, '4 wk']], +S.plan.taperWeeks, 'Taper')}</div></div>
-      <div class="gap">${fold('All weeks', `<div class="tw"><table><tr><th>Week of</th><th class="num">Target</th><th class="num">Run</th><th></th></tr>${W.filter(w => w.type !== 'before').map(w => `<tr><td>${w.cur ? '<b>' : ''}${fd(w.ws)}${w.cur ? '</b>' : ''}</td><td class="num">${w.target != null ? f0(w.target) : '–'}</td><td class="num">${w.future ? '' : f1(w.act)}</td><td class="muted">${[weekKind(w), w.override ? 'set by you' : '', !w.future && !w.cur && w.target != null && weekKind(w) && w.act > w.target * 1.15 && w.act - w.target > 3 ? '<span class="up">over</span>' : ''].filter(Boolean).join(', ')}</td></tr>`).join('')}</table></div>`)}</div>` : '<p class="empty">Give at least one month a goal and the weeks are worked out for you, with a down week each month and a taper before the race.</p>'}</section></div>`;
+      <div class="gap">${fold('All weeks', `<div class="tw"><table><tr><th>Week of</th><th class="num">Target</th><th class="num">Run</th><th></th></tr>${W.filter(w => w.type !== 'before').map(w => `<tr><td>${w.cur ? '<b>' : ''}${fd(w.ws)}${w.cur ? '</b>' : ''}</td><td class="num">${w.target != null ? f0(w.target) : '–'}</td><td class="num">${w.future ? '' : f1(w.act)}</td><td class="muted">${[weekKind(w), w.override ? 'set by you' : '', !w.future && !w.cur && w.target != null && weekKind(w) && w.act > w.target * 1.15 && w.act - w.target > 3 ? '<span class="up">over</span>' : ''].filter(Boolean).join(', ')}</td></tr>`).join('')}</table></div>`)}</div>` : '<p class="empty">Set a goal for at least one month. The app then works out a target for each week.</p>'}</section></div>`;
   if (any) { const show = w => { $('#wk-h').innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline"><span><b>${w.cur ? 'This week' : `Week of ${fdl(w.ws)}`}</b><span class="muted" style="display:block;font-size:14px">${[weekKind(w), w.override ? 'set by you' : ''].filter(Boolean).join(', ') || (w.target != null ? 'normal week' : 'no target')}</span></span><span class="fig fig-m">${w.future ? '' : `${f1(w.act)}<small>of</small> `}${w.target != null ? f0(w.target) : '–'}<small>km</small></span></div>`; };
     drawRoad('road2', { sel: W.some(w => w.ws === selWs) ? selWs : curWeek(), h: 150, onShow: show, onPick: w => { state.planSel = w.ws; render(); } });
     const w = W.find(x => x.ws === selWs) || W.find(x => x.cur); $('#wk-e').innerHTML = `<label class="f wide">Your own target for ${w.cur ? 'this week' : `the week of ${fd(w.ws)}`}, km<input type="number" inputmode="decimal" min="0" step="1" data-wgoal="${numToKey(w.ws)}" value="${w.override ? w.target : ''}" placeholder="${isNum(w.auto) ? Math.round(w.auto) + ' calculated' : 'No monthly goal'}"></label>`; }
@@ -2356,7 +2404,7 @@ function runFitness(el) {
     if (M.haveEl) { eff.push(`10 m more climb per km: ${fmtDelta(now * (Math.exp(-M.betaZ[j] * 10) - 1))} per km (±${f0(now * M.seZ[j] * 10 * 1.645)} s).`); j++; } if (M.haveT) eff.push(`10 °C warmer: ${fmtDelta(now * (Math.exp(-M.betaZ[j] * 10) - 1))} per km (±${f0(now * M.seZ[j] * 10 * 1.645)} s).`);
     if (M.haveIn) { const b = M.betaZ[M.betaZ.length - 1], k = M.rows.filter(o => o.r.in).length; eff.push(`Indoors you read ${Math.abs(now * (Math.exp(-b) - 1)) < 0.5 ? 'the same as' : `${fmtDelta(now * (Math.exp(-b) - 1)).replace(/^[−+]/, '')} per km ${b > 0 ? 'faster' : 'slower'} than`} outdoors at the same heart rate (±${f0(now * M.seZ[M.seZ.length - 1] * 1.645)} s, from ${plural(k, 'indoor run')}). That difference is taken out, and indoor runs count half.`); }
     eff.push(M.wCov ? `Body weight per run comes from your smoothed scale trend${M.wAnchor ? `, interpolated back to your profile weight (${f1(M.wAnchor.kg)} kg on ${fd(M.wAnchor.n)}) before the first weigh‑in` : ', held at the first value before the first weigh‑in'} and held after your latest one.` : `No scale data yet, so body weight stays at your profile weight (${f1(S.profile.weight)} kg).`);
-    eff.push('Run length, hills and heat start from physiological estimates and are updated by your own data, so they can’t drift to implausible values.', `${M.n} runs. Smoothness chosen by cross‑validation (about ${f1(M.edf)} effective parameters). Body‑mass sensitivity γ = ${M.gamma}. Resting HR ${Math.round(M.hr0)}, max HR ${A.hrMax}.`);
+    eff.push('The effects of distance, hills and heat start from general estimates. Your own runs then adjust them.', `${M.n} runs. Smoothness chosen by cross‑validation (about ${f1(M.edf)} effective parameters). Body‑mass sensitivity γ = ${M.gamma}. Resting HR ${Math.round(M.hr0)}, max HR ${A.hrMax}.`);
     if (!M.haveEl) eff.push('Your export has no elevation, so hilly runs add noise.'); if (!M.haveT) eff.push('Your export has no temperature, so hot runs look slower than they were.');
     body = `<section class="block open"><div class="fig fig-xl">${fmtPace(now)}<small>/km</small></div><p class="hero-line" style="min-height:0">Your pace at ${S.profile.refHR} bpm. Most likely between ${fmtPace(quantile(boot, 0.05))} and ${fmtPace(quantile(boot, 0.95))}, as of ${fdl(M.tmax)}</p>
       ${plot('c-model', 'l', 'The line is your fitness at today’s weight, with its 90% range. Faster is higher. Each dot is one run, adjusted for its length and conditions.')}</section>
@@ -2386,31 +2434,31 @@ function drawModel(id, M, ri) {
   const at1 = f => M.grid.map((t, i) => ({ x: t, y: f(t, i) })), mdl = at1((t, i) => M.paceFrom(M.fGrid[i], now)), lo = at1((t, i) => M.paceFrom(M.band[i][1], now)), hi = at1((t, i) => M.paceFrom(M.band[i][0], now)), then = at1((t, i) => M.paceFrom(M.fGrid[i], M.mAt(t)));
   const ys = good.concat(mdl, then).map(p => p.y); let a = quantile(ys, 0.02) - 10, b = quantile(ys, 0.98) + 10; if (ri.goalPace && ri.goalPace > a - 40 && ri.goalPace < b + 40) { a = Math.min(a, ri.goalPace - 8); b = Math.max(b, ri.goalPace + 8); }
   const st = [5, 10, 15, 20, 30, 60, 120].find(x => (b - a) / x <= 5) || 300; a = Math.floor(a / st) * st; b = Math.ceil(b / st) * st;
-  const ds = [...band(lo, hi, css('blue')), line('At today’s weight', mdl, css('blue'), { borderWidth: 2.8 }), line('At your weight then', then, css('ink'), { borderDash: [4, 5], borderWidth: 1.5 }), dots('Run', good, css('faint'), { pointRadius: 3 }), cross('Less weight', less, css('faint'))];
+  const ds = [...band(lo, hi, css('blue')), line('At today’s weight', mdl, css('blue'), { borderWidth: 2.8 }), line('At your weight then', then, css('ink'), { borderDash: [4, 5], borderWidth: 1.5 }), dots('Run', good, css('faint'), { pointRadius: 3 }), cross('Counts less', less, css('faint'))];
   if (ri.goalPace && ri.goalPace > a && ri.goalPace < b) ds.push(line('Goal pace', [{ x: M.tmin, y: ri.goalPace }, { x: M.tmax, y: ri.goalPace }], css('warn'), { borderDash: [2, 5], borderWidth: 1.4 }));
   mk(id, { type: 'line', data: { datasets: ds }, options: chartOpts({ time: true, min: M.tmin, max: M.tmax, y: { reverse: true, min: a, max: b, ticks: { stepSize: st, maxTicksLimit: 7, callback: fmtPace } } }), fmt: fmtPace });
 }
 function runLoad(el) {
   const g = METRICS.load.get(A.end), r = at(A, 'acwr', A.end), X = v => clamp(v / 2 * 100, 1, 99), ctl = at(A, 'ctl', A.end), atl = at(A, 'atl', A.end);
   el.innerHTML = `<section class="block open"><div class="fig fig-l">${g.v ?? '–'}<small>${g.v ? 'load ratio' : ''}</small></div><p class="gap-s ${g.cls || 'muted'}">${g.note}</p>
-      <div class="gauge" role="img" aria-label="Load ratio ${g.v ?? 'not available'}, comfortable range 0.8 to 1.3"><span class="z" style="left:0;width:40%"></span><span class="z ok" style="left:40%;width:25%"></span><span class="z" style="left:65%;width:10%"></span><span class="z hot last" style="left:75%;width:25%"></span>${isNum(r) ? `<span class="p" style="left:${X(r)}%"></span>` : ''}<span class="t" style="left:40%">0.8</span><span class="t" style="left:65%">1.3</span><span class="t" style="left:75%">1.5</span></div><p class="note">The blue stretch is comfortable. Past 1.5 is a spike, the kind of jump that tends to come before injuries. ${help('g-acwr')}</p></section>
-    <div class="split2"><section class="block">${head('Fitness and fatigue', help('g-load'))}<dl class="pairs"><div><dt>Fitness, 6 weeks</dt><dd>${f0(ctl)}</dd></div><div><dt>Fatigue, 7 days</dt><dd>${f0(atl)}</dd></div></dl><div class="gap">${rangeSeg()}</div>${plot('c-ctl', 'm', 'Fatigue a little above fitness means you’re building. Far above for weeks means it’s time to ease off.')}</section>
+      <div class="gauge" role="img" aria-label="Load ratio ${g.v ?? 'not available'}, comfortable range 0.8 to 1.3"><span class="z" style="left:0;width:40%"></span><span class="z ok" style="left:40%;width:25%"></span><span class="z" style="left:65%;width:10%"></span><span class="z hot last" style="left:75%;width:25%"></span>${isNum(r) ? `<span class="p" style="left:${X(r)}%"></span>` : ''}<span class="t" style="left:40%">0.8</span><span class="t" style="left:65%">1.3</span><span class="t" style="left:75%">1.5</span></div><p class="note">Stay in the blue part in most weeks. Above 1.5 is a sudden jump. Then take a few easy days. ${help('g-acwr')}</p></section>
+    <div class="split2"><section class="block">${head('Training base and fatigue', help('g-load'))}<dl class="pairs"><div><dt>Training base, 6 weeks</dt><dd>${f0(ctl)}</dd></div><div><dt>Fatigue, 7 days</dt><dd>${f0(atl)}</dd></div></dl><div class="gap">${rangeSeg()}</div>${plot('c-ctl', 'm', 'Fatigue a little above your base: you build up. Far above it: take a few easy days. Below it: you recover.')}</section>
     <section class="block">${head('Weekly km and long run', help('g-volume'))}${plot('c-weekly', 'm')}</section></div>`;
-  const n0 = rangeStart(state.range); mk('c-ctl', { type: 'line', data: { datasets: [line('Fitness', series('ctl', n0), css('blue'), { borderWidth: 2.8 }), line('Fatigue', series('atl', n0), css('ink'), { borderWidth: 1.5 })] }, options: tOpt(n0, { y: { min: 0 } }), fmt: f0 });
+  const n0 = rangeStart(state.range); mk('c-ctl', { type: 'line', data: { datasets: [line('Training base', series('ctl', n0), css('blue'), { borderWidth: 2.8 }), line('Fatigue', series('atl', n0), css('ink'), { borderWidth: 1.5 })] }, options: tOpt(n0, { y: { min: 0 } }), fmt: f0 });
   const ws = curWeek(), first = A.runs.length ? weekStartOf(A.runs[0].n) : ws, cnt = clamp(Math.round((ws - first) / 7) + 1, 10, 26), L = [], K = [], G = []; for (let k = cnt - 1; k >= 0; k--) { const s = ws - 7 * k; L.push(fd(s)); K.push(+weekKm(s).toFixed(1)); G.push(+weekLong(s).toFixed(1) || null); }
   mk('c-weekly', { type: 'bar', data: { labels: L, datasets: [bars('Week', K, css('mist')), line('Longest run', G, css('ink'), { borderWidth: 1.6, pointRadius: 2.5, tension: 0, spanGaps: false })] }, options: chartOpts({ y: { beginAtZero: true } }), fmt: v => f1(v) + ' km', fx: k => 'Week of ' + L[k] });
 }
-const runIs = r => r.exclude === 'excluded by you' ? ['out', 'Excluded by you'] : r.exclude ? ['no', r.exclude[0].toUpperCase() + r.exclude.slice(1)] : r.forced ? ['yes', 'Counted fully'] : r.weight != null && r.weight < 0.6 ? ['less', `${r.in ? 'Indoor, less weight' : 'Less weight'}${isNum(r.resid) ? `, ${Math.abs(Math.round((Math.exp(r.resid) - 1) * 100))}% ${r.resid > 0 ? 'faster' : 'slower'} than expected` : ''}`] : r.in && r.exclude === null ? ['less', 'Indoor, half weight'] : r.exclude === null ? ['yes', 'In the fitness model'] : ['no', 'Model needs more runs'];
+const runIs = r => r.exclude === 'excluded by you' ? ['out', 'Left out by you'] : r.exclude ? ['no', r.exclude[0].toUpperCase() + r.exclude.slice(1)] : r.forced ? ['yes', 'Counts fully'] : r.weight != null && r.weight < 0.6 ? ['less', `${r.in ? 'Indoor, counts less' : 'Counts less'}${isNum(r.resid) ? `, ${Math.abs(Math.round((Math.exp(r.resid) - 1) * 100))}% ${r.resid > 0 ? 'faster' : 'slower'} than expected` : ''}`] : r.in && r.exclude === null ? ['less', 'Indoor, counts half'] : r.exclude === null ? ['yes', 'Counts for your fitness'] : ['no', 'Model needs more runs'];
 function runRuns(el) {
   const R = A.runs.slice().reverse(), show = R.slice(0, state.runsShown); let last = '';
-  el.innerHTML = R.length ? `<section class="block open"><p class="note">Every run counts towards km and training load. The marks show which ones feed the fitness model.</p><div class="row gap-s" style="gap:6px 18px;font-size:14px"><span><i class="st yes"></i>In the model</span><span><i class="st less"></i>Less weight</span><span><i class="st"></i>Left out</span></div>
+  el.innerHTML = R.length ? `<section class="block open"><p class="note">Every run counts towards km and training load. The marks show which ones count for your fitness.</p><div class="row gap-s" style="gap:6px 18px;font-size:14px"><span><i class="st yes"></i>Counts</span><span><i class="st less"></i>Counts less</span><span><i class="st"></i>Left out</span></div>
     <div class="rows">${show.map(r => { const m = monthKey(r.n), h = m !== last ? `<h3 class="mon">${monthLong(m)} ${m.slice(0, 4)}</h3>` : ''; last = m; const [c, t] = runIs(r); return h + `<button class="ses" data-run="${esc(runKey(r))}"><span class="d"><b>${fd(r.n, { day: 'numeric' })}</b>${fd(r.n, { weekday: 'short' })}</span><span><span class="t">${fmtPace(r.pace)} <span class="muted" style="font-weight:400">/km</span></span><span class="m" style="display:block"><i class="st ${c}"></i>${r.in ? 'Indoor, ' : ''}${fmtDur(r.dur)}${r.hr ? `, ${r.hr} bpm` : ', no heart rate'}</span></span><span class="r">${f1(r.dist)}<small>km</small></span></button>`; }).join('')}</div>${R.length > show.length ? `<div class="gap"><button class="btn wide" data-act="more-runs">Show ${Math.min(40, R.length - show.length)} earlier runs</button></div>` : ''}</section>` : '<p class="empty">No runs found in your export.</p>';
 }
 function openRun(key) {
   const r = A.runs.find(x => runKey(x) === key); if (!r) return; const [c, t] = runIs(r), S = state.settings, rule = r.exclude && r.exclude !== 'excluded by you', mode = r.exclude === 'excluded by you' ? 'out' : r.forced ? 'full' : 'auto';
   const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
-  openSheet(fd(r.n, { weekday: 'long', day: 'numeric', month: 'long' }), `<div class="fig fig-l">${f1(r.dist)}<small>km in ${fmtDur(r.dur)}</small></div><dl class="pairs gap">${row('Pace', fmtPace(r.pace) + ' /km')}${row('Average heart rate', r.hr ? `${r.hr} bpm <span class="off">(${Math.round(r.hr / A.hrMax * 100)}% of max)</span>` : '')}${row('Highest heart rate', r.mx ? r.mx + ' bpm' : '')}${row('Climb', r.el ? `${Math.round(r.el)} m` : '')}${row(`Standardised pace at ${S.profile.refHR} bpm`, r.stdPace && !r.exclude ? fmtPace(r.stdPace) + ' /km' : '')}${row('Recorded by', esc(r.src || ''))}</dl>${r.hs ? '<p class="note">The average heart rate was worked out from the samples recorded during this run.</p>' : ''}
-    <div class="gap-l">${head('In the fitness model', help('g-model'), 'h3')}${rule ? `<p class="muted">${t}, so this run can’t be used. It still counts for km and training load.</p>` : `${seg('runmode', [['auto', 'Automatic'], ['full', 'Count fully'], ['out', 'Leave out']], mode, 'Model use', 'full')}<p class="note gap"><i class="st ${c}"></i>${t}. ${{ auto: r.in ? 'Pace is less certain indoors, so this run has half a say and is compared with your outdoor runs first.' : 'Runs that don’t fit the pattern of the others get less say.', full: r.in ? 'Good for a treadmill run where you corrected the distance.' : 'Good for a normal run that just looked off.', out: 'Right for intervals, very hilly or hot runs, and heart rate or GPS glitches. It still counts for km and training load.' }[mode]}</p>`}</div>`);
+  openSheet(fd(r.n, { weekday: 'long', day: 'numeric', month: 'long' }), `<div class="fig fig-l">${f1(r.dist)}<small>km in ${fmtDur(r.dur)}</small></div><dl class="pairs gap">${row('Pace', fmtPace(r.pace) + ' /km')}${row('Average heart rate', r.hr ? `${r.hr} bpm <span class="off">(${Math.round(r.hr / A.hrMax * 100)}% of max)</span>` : '')}${row('Highest heart rate', r.mx ? r.mx + ' bpm' : '')}${row('Climb', r.el ? `${Math.round(r.el)} m` : '')}${row(`Converted to a pace at ${S.profile.refHR} bpm`, r.stdPace && !r.exclude ? fmtPace(r.stdPace) + ' /km' : '')}${row('Recorded by', esc(r.src || ''))}</dl>${r.hs ? '<p class="note">The app worked out the average heart rate from the readings during this run.</p>' : ''}
+    <div class="gap-l">${head('Does this run count for your fitness?', help('g-model'), 'h3')}${rule ? `<p class="muted">${t}, so this run can’t be used. It still counts for km and training load.</p>` : `${seg('runmode', [['auto', 'Automatic'], ['full', 'Count fully'], ['out', 'Leave out']], mode, 'Model use', 'full')}<p class="note gap"><i class="st ${c}"></i>${t}. ${{ auto: r.in ? 'Pace is less certain indoors, so this run has half a say and is compared with your outdoor runs first.' : 'A run that doesn’t fit your other runs counts less.', full: r.in ? 'Choose this if you corrected the distance on your watch.' : 'Good for a normal run that just looked off.', out: 'Choose this for intervals, runs with many stops, or a wrong heart rate or distance. The run still counts for your km and training load.' }[mode]}</p>`}</div>`);
   sheet.run = key;
 }
 
@@ -2440,7 +2488,7 @@ function bodyComp(el) {
       <text class="pc" x="-164" y="-140" data-p="recomp"></text><text x="-164" y="-122">fat down, ${lw} up</text><text class="pc" x="164" y="-140" text-anchor="end" data-p="gainBoth"></text><text x="164" y="-122" text-anchor="end">both up</text><text class="pc" x="-164" y="148" data-p="loseBoth"></text><text x="-164" y="166">both down</text><text class="pc" x="164" y="148" text-anchor="end" data-p="opposite"></text><text x="164" y="166" text-anchor="end">fat up, ${lw} down</text></svg></div></section>
     <section class="block" style="padding-bottom:0">${head('Trends', rangeSeg())}</section>
     <div class="split3 trends">${[['w', 'Weight'], ['f', 'Fat'], ['m', lab === 'Lean' ? 'Lean mass' : 'Muscle']].map(([k, l]) => `<section class="block">${head(l, `<span class="fig fig-m" id="cb-${k}-v"></span>`)}<p class="note" id="cb-${k}-n" style="margin-top:-4px"></p>${plot('cb-' + k, 's')}</section>`).join('')}</div>
-    <section class="block"><p class="note">Dots are single readings, the line is your trend, and the band holds it 9 times out of 10. Muscle is without water.</p><div class="gap"></div>${RC.months.length ? fold('Month by month', `<div class="tw"><table><tr><th>Month</th><th class="num">Body fat</th><th class="num">Fat</th><th class="num">${lab === 'Lean' ? 'Lean' : 'Muscle'}</th><th class="num">Weight</th></tr>${RC.months.slice().reverse().map(m => `<tr><td>${monthName(m.month).replace(/ 20/, ' ’')}${m.partial ? '<span class="muted"> so far</span>' : ''}</td><td class="num">${f1(m.fat1)}%</td><td class="num">${sign(m.fat.d, 1)}</td><td class="num">${sign(m.mus.d, 1)}</td><td class="num">${isNum(m.wD) ? sign(m.wD, 1) : '–'}</td></tr>`).join('')}</table></div>`) : ''}</section>`;
+    <section class="block"><p class="note">Dots are single readings. The line is your trend. The true trend lies in the band 9 times out of 10. Muscle is without water.</p><div class="gap"></div>${RC.months.length ? fold('Month by month', `<div class="tw"><table><tr><th>Month</th><th class="num">Body fat</th><th class="num">Fat</th><th class="num">${lab === 'Lean' ? 'Lean' : 'Muscle'}</th><th class="num">Weight</th></tr>${RC.months.slice().reverse().map(m => `<tr><td>${monthName(m.month).replace(/ 20/, ' ’')}${m.partial ? '<span class="muted"> so far</span>' : ''}</td><td class="num">${f1(m.fat1)}%</td><td class="num">${sign(m.fat.d, 1)}</td><td class="num">${sign(m.mus.d, 1)}</td><td class="num">${isNum(m.wD) ? sign(m.wD, 1) : '–'}</td></tr>`).join('')}</table></div>`) : ''}</section>`;
   { const x0 = rangeStart(state.range), lastV = arr => { const q = lastIdx(arr); return q >= 0 ? `${f1(arr[q])}<small>kg</small>` : ''; }; drawWeight('cb-w', x0); drawMass('cb-f', x0, 'fat'); drawMass('cb-m', x0, 'muscle'); 
     // Pace per week with its 90% range, and how certain today's trend value is. Same numbers as on the Week screen
     const note = (id, K, sd, rate) => { const q = lastIdx(K); $(id).innerHTML = q < 0 ? '' : `${rate ? `<b class="${rate.cls || ''}" style="${rate.cls ? '' : 'color:var(--ink)'}">${rate.t}</b><br>` : ''}Smoothed trend, ±${f1(1.645 * sd[q])} kg (90%)`; }, kw = K => { const q = K ? lastIdx(K.level) : -1, x = q >= 0 ? kRate(K, A, A.start + q, 28) : null; return x ? { t: `${sign(x.d / 4, 2)} kg a week (${sign(x.lo / 4, 2)} to ${sign(x.hi / 4, 2)})` } : null; }, wr = (() => { const q = lastIdx(A.trend), x = q >= 0 ? weightRate(A, A.start + q) : null; return x ? { t: `${sign(x.pct, 2)}% a week (${sign(x.lo, 2)} to ${sign(x.hi, 2)})` } : null; })();
@@ -2517,8 +2565,8 @@ function renderCombined(el) {
   if (!M.ok) split = `<p class="empty">${esc(M.reason)}</p>`; else if (!sp) split = need('at least two weeks of runs in this window');
   else {
     const dW = sp.m1 - sp.m0, a = sp.p00, b = sp.p00 + sp.fitness, c = sp.p11, lo = Math.min(a, b, c), hi = Math.max(a, b, c), pad = Math.max(4, (hi - lo) * 0.14), X = p => (hi + pad - p) / (hi - lo + 2 * pad) * 100, bar = (p, q, cl) => `<i class="${cl}${q > p ? ' back' : ''}" style="left:${Math.min(X(p), X(q))}%;width:${Math.max(0.8, Math.abs(X(p) - X(q)))}%"></i>`;
-    const notes = []; if (sp.noScale) notes.push('No scale data yet, so your weight is held at your profile weight and the whole change counts as fitness.'); if (sp.clamped) notes.push(`Starts ${fd(sp.n0)} rather than ${fd(sp.clamped.from)}: before that your weight isn’t known, so the two can’t be told apart.`); if (!sp.noScale && sp.anchor && sp.n0 < M.wCov[0]) notes.push(`Weight before your first weigh‑in (${fd(M.wCov[0])}) is filled in from your profile weight (${f1(sp.anchor.kg)} kg on ${fd(sp.anchor.n)}).`);
-    if (sp.fitCI[0] < 0 && sp.fitCI[1] > 0) notes.push('The fitness range includes zero, so there’s no clear change yet.'); if (Math.abs(dW) < 1) notes.push('Your weight changed by less than 1 kg, too little to separate its effect reliably.');
+    const notes = []; if (sp.noScale) notes.push('There’s no scale data yet. So the whole change counts as fitness.'); if (sp.clamped) notes.push(`Starts ${fd(sp.n0)} rather than ${fd(sp.clamped.from)}: before that your weight isn’t known, so the two can’t be told apart.`); if (!sp.noScale && sp.anchor && sp.n0 < M.wCov[0]) notes.push(`Weight before your first weigh‑in (${fd(M.wCov[0])}) is filled in from your profile weight (${f1(sp.anchor.kg)} kg on ${fd(sp.anchor.n)}).`);
+    if (sp.fitCI[0] < 0 && sp.fitCI[1] > 0) notes.push('The fitness range includes zero, so there’s no clear change yet.'); if (Math.abs(dW) < 1) notes.push('Your weight changed by less than 1 kg. That’s too little to see its effect.');
     notes.push(M.gamma >= 0.85 ? `If weight matters less than lab studies suggest (γ = 0.7), its part would be ${fmtDelta(sp.weightAlt)} per km.` : `You’ve set γ = ${M.gamma}. At the lab‑study value of 1.0, the weight part would be ${fmtDelta(sp.weightAlt)} per km.`);
     split = `<div class="fig fig-l">${fmtDelta(sp.total)}<small>/km at ${S.profile.refHR} bpm</small></div><p class="muted gap-s">${fdl(sp.n0)} to ${fdl(sp.n1)}, most likely ${fmtDelta(sp.totCI[0])} to ${fmtDelta(sp.totCI[1])}</p>
       <div class="fall"><div class="fall-r"><span class="nm">Then</span><span class="rail"><u style="left:${X(a)}%"></u></span><b>${fmtPace(a)}</b></div><div class="fall-r"><span class="nm">Fitness</span><span class="rail">${bar(a, b, 'f')}</span><b>${fmtDelta(sp.fitness)}</b></div><div class="fall-r"><span class="nm">Weight</span><span class="rail">${bar(b, c, 'w')}</span><b>${fmtDelta(sp.weight)}</b></div><div class="fall-r"><span class="nm">Now</span><span class="rail"><u style="left:${X(c)}%"></u></span><b>${fmtPace(c)}</b></div></div>
@@ -2528,9 +2576,9 @@ function renderCombined(el) {
   const mr = (k, l) => G[k].n ? `<tr><td>${l}</td><td class="num">${sign(G[k].mean, 2)} kg</td><td class="num">${G[k].n}</td></tr>` : '', hv = A.hrv.some(isNum), st = A.standHr.some(isNum);
   el.innerHTML = `<section class="block open">${head('Where your pace change came from', help('g-split'))}<div style="margin-bottom:22px">${seg('split', [[28, '4 wk'], [56, '8 wk'], [84, '12 wk'], [9999, 'All']], w_, 'Window')}</div>${split}</section>
     <div class="split2"><section class="block">${head('Fat and muscle, 8 weeks', help('g-recomp'))}${fs ? `<dl class="pairs"><div><dt>Fat</dt><dd>${sign(fs.fatD, 1)} kg <span class="off">±${f1(fs.fatSd * 1.645)}</span></dd></div><div><dt>${fs.label === 'Muscle' ? 'Muscle' : 'Lean mass'}</dt><dd>${sign(fs.leanD, 1)} kg <span class="off">±${f1(fs.leanSd * 1.645)}</span></dd></div><div><dt>Weight</dt><dd>${sign(fs.wD, 1)} kg</dd></div>${L4 ? `<div><dt>Recomposition, last 4 weeks</dt><dd><button class="good" style="font-weight:600" data-go="body:composition">${Math.round(L4.p.recomp * 100)}% likely</button></dd></div>` : ''}</dl>` : need('6 or more body fat readings')}</section>
-    <section class="block">${head('Lean‑mass VO₂ max', help('g-leanvo2'))}${lv.length ? `<div class="fig fig-m">${f1(lv[lv.length - 1].y)}<small>ml per kg lean</small></div><p class="muted gap-s">${av[av.length - 1].y.toFixed(2)} litres a minute in total</p>${lv.length >= 3 ? plot('cb-vo2', 's', 'Watches divide by total weight, so losing fat raises the number on its own. Dividing by lean mass shows the real aerobic gain.') : '<p class="note gap">The chart starts at three values.</p>'}` : `${need('a VO₂ max value and body fat from your scale')}<button class="btn sm" data-go="body:markers">Add VO₂ max</button>`}</section></div>
+    <section class="block">${head('Lean‑mass VO₂ max', help('g-leanvo2'))}${lv.length ? `<div class="fig fig-m">${f1(lv[lv.length - 1].y)}<small>ml per kg lean</small></div><p class="muted gap-s">${av[av.length - 1].y.toFixed(2)} litres a minute in total</p>${lv.length >= 3 ? plot('cb-vo2', 's', 'If you lose fat, your VO₂ max goes up by itself. Per kg of lean mass, it only goes up when you really improve.') : '<p class="note gap">The chart starts at three values.</p>'}` : `${need('a VO₂ max value and body fat from your scale')}<button class="btn sm" data-go="body:markers">Add VO₂ max</button>`}</section></div>
     <div class="split2"><section class="block">${head('The morning after', help('g-morning'))}${G.long.n + G.hard.n + G.rest.n >= 5 ? `<p class="note">Your weigh‑in against its own trend, by what you did the day before.${C.residSd ? ` Normal scatter is ±${f1(C.residSd)} kg.` : ''}</p><table class="gap"><tr><th>Day before</th><th class="num">Against trend</th><th class="num">Mornings</th></tr>${mr('long', 'Long run')}${mr('hard', 'Hard session')}${mr('other', 'Other training')}${mr('rest', 'Rest')}</table><p class="note gap">${md ? md.ci[0] > 0 ? `After long runs you read ${md.d.toFixed(1)} kg heavier than after rest days (${sign(md.ci[0], 2)} to ${sign(md.ci[1], 2)}). That’s water and glycogen, not fat.` : 'No clear difference after long runs yet.' : 'A few more long runs with a weigh‑in the next day will settle this.'}</p>` : need('regular weigh‑ins after training and rest days')}</section>
-    <section class="block">${head('Losing weight and recovery', help('g-raterec'))}${bk.length >= 2 ? `<div class="tw"><table><tr><th>Weight trend</th>${hv ? '<th class="num">HRV</th>' : ''}<th class="num">Resting</th>${st ? '<th class="num">Standing</th>' : ''}<th class="num">Days</th></tr>${C.buckets.filter(b => b.n).map(b => `<tr><td>${b.label}</td>${hv ? `<td class="num">${b.hrv != null ? sign(b.hrv, 1) + '%' : '–'}</td>` : ''}<td class="num">${b.rhr != null ? sign(b.rhr, 1) : '–'}</td>${st ? `<td class="num">${b.stand != null ? sign(b.stand, 1) : '–'}</td>` : ''}<td class="num">${b.n}</td></tr>`).join('')}</table></div><p class="note gap">Against your own 60‑day baseline, heart rates in bpm. If faster loss goes with a higher resting or standing HR, the deficit may be costing you recovery.</p>` : C.rateRec.length >= 20 ? `<p class="empty">Your weight has moved at one steady rate so far (${C.buckets.filter(b => b.n).map(b => b.label.toLowerCase()).join(', ')}), so there’s nothing to compare yet.</p>` : need('a few months of weigh‑ins with resting or standing HR')}</section></div>
+    <section class="block">${head('Losing weight and recovery', help('g-raterec'))}${bk.length >= 2 ? `<div class="tw"><table><tr><th>Weight trend</th>${hv ? '<th class="num">HRV</th>' : ''}<th class="num">Resting</th>${st ? '<th class="num">Standing</th>' : ''}<th class="num">Days</th></tr>${C.buckets.filter(b => b.n).map(b => `<tr><td>${b.label}</td>${hv ? `<td class="num">${b.hrv != null ? sign(b.hrv, 1) + '%' : '–'}</td>` : ''}<td class="num">${b.rhr != null ? sign(b.rhr, 1) : '–'}</td>${st ? `<td class="num">${b.stand != null ? sign(b.stand, 1) : '–'}</td>` : ''}<td class="num">${b.n}</td></tr>`).join('')}</table></div><p class="note gap">Compared with your own normal, in bpm. If faster loss goes with a higher resting or standing HR, the deficit may be costing you recovery.</p>` : C.rateRec.length >= 20 ? `<p class="empty">Your weight has moved at one steady rate so far (${C.buckets.filter(b => b.n).map(b => b.label.toLowerCase()).join(', ')}), so there’s nothing to compare yet.</p>` : need('a few months of weigh‑ins with resting or standing HR')}</section></div>
     <section class="block">${head(`${mass} mass and strength sessions`, help('g-blocks'))}${okB ? plot('cb-blocks', 'm', `Each step is 4 weeks. ${hi.length && lo.length ? `With 6 or more strength sessions: ${mass.toLowerCase()} ${sign(mean(hi.map(b => b.leanD)), 2)} kg on average (${plural(hi.length, 'block')}). With fewer: ${sign(mean(lo.map(b => b.leanD)), 2)} kg (${lo.length}). ` : ''}Trust the direction over months, not single blocks.`) : need('at least 3 months of body fat readings')}</section>`;
   if (sp) { const now = M.mAt(M.tmax), g = M.grid.map((t, i) => [t, i]).filter(([t]) => t >= sp.n0), today = g.map(([t, i]) => ({ x: t, y: M.paceFrom(M.fGrid[i], now) })), then = g.map(([t, i]) => ({ x: t, y: M.paceFrom(M.fGrid[i], M.mAt(t)) })); mk('cb-gap', { type: 'line', data: { datasets: [line('As it was', then, css('ink'), { borderDash: [4, 5], borderWidth: 1.6 }), line('Fitness only, at today’s weight', today, css('blue'), { borderWidth: 2.8, fill: '-1', backgroundColor: css('blue') + '26' })] }, options: chartOpts({ time: true, min: sp.n0, max: M.tmax, y: { reverse: true, ticks: { callback: fmtPace } } }), fmt: fmtPace }); }
   if (lv.length >= 3) mk('cb-vo2', { type: 'line', data: { datasets: [line('Per kg lean', lv, css('blue'), lv.length < 40 ? { pointRadius: 2.5 } : {}), line('Per kg body (watch)', series('vo2', lv[0].x), css('ink'), { borderWidth: 1.5, borderDash: [4, 5], yAxisID: 'y2' })] }, options: chartOpts({ time: true, min: lv[0].x, max: A.end, y2: {} }) });
@@ -2543,7 +2591,7 @@ function renderCorr(el) {
   const C = state.corr, r = correlate(A, C.x, C.y, C.lag, d, dt), ds = describeCorr(r), opt = s => Object.entries(CORR_METRICS).map(([k, m]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${m.label}</option>`).join(''), t = CORR_PRESETS.find(p => p.x === C.x && p.y === C.y && +p.lag === +C.lag);
   el.innerHTML = `<section class="block open"><h2 style="font-size:24px">${ds.verdict}</h2><p class="gap-s" style="max-width:62ch">${CORR_METRICS[C.x].label} and ${CORR_METRICS[C.y].label.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())}, ${['same day', 'next day', '2 days later'][C.lag]}.<br><span class="muted">${ds.text}</span></p>${r.xs.length >= 5 ? plot('cc', 'l') : ''}
       <div class="fields gap"><label class="f wide">Possible cause<select id="cx">${opt(C.x)}</select></label><label class="f wide">Outcome<select id="cy">${opt(C.y)}</select></label><label class="f wide">Outcome measured<select id="clag">${[[0, 'the same day'], [1, 'the next day'], [2, 'two days later']].map(([l, x]) => `<option value="${l}" ${+C.lag === l ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
-      <div class="gap" style="display:grid;gap:14px"><div class="row" style="justify-content:space-between">${rangeSeg('cdays', d)}${help('g-corr')}</div><label class="switch"><input type="checkbox" id="detrend" ${dt ? 'checked' : ''}>Ignore slow trends</label></div>${dt ? '<p class="note gap-s">Each value is compared with its own two‑month trend, so slow drifts can’t create a link that isn’t there.</p>' : ''}</section>
+      <div class="gap" style="display:grid;gap:14px"><div class="row" style="justify-content:space-between">${rangeSeg('cdays', d)}${help('g-corr')}</div><label class="switch"><input type="checkbox" id="detrend" ${dt ? 'checked' : ''}>Ignore slow trends</label></div>${dt ? '<p class="note gap-s">The app removes slow changes first. Otherwise two things that both change slowly always seem connected.</p>' : ''}</section>
     <section class="block">${head('Questions worth asking')}<p class="note">The bar is the likely range of the link: left of the line is negative, right is positive. Blue means it’s unlikely to be chance.</p><div class="rows gap-s">${rank.map(({ p, i, q, e }) => { return `<button class="ask" data-preset="${i}" aria-pressed="${p === t}"><span><span class="q">${p.title.replace(/ → /, ' and ')}</span><span class="a" style="display:block">${e.verdict}</span></span>${corrGlyph(q)}</button>`; }).join('')}</div></section>`;
   const pts = r.xs.map((a, i) => ({ x: a, y: r.ys[i], n: r.ns[i], rx: r.rx[i], ry: r.ry[i] })), sets = [dots('Day', pts, css('blue'), { pointRadius: 3.2 })];
   if (r.fit && pts.length >= 20) { const a = quantile(r.xs, 0.02), b = quantile(r.xs, 0.98); sets.push(line('_fit', [{ x: a, y: r.fit.intercept + r.fit.slope * a }, { x: b, y: r.fit.intercept + r.fit.slope * b }], css('ink'), { borderWidth: 1.8, tension: 0, showLine: true })); }
@@ -2556,7 +2604,7 @@ function renderSettings(v) { v.innerHTML = subnav('settings', [['data', 'Data'],
 function setData(el) {
   const S = state.settings, H = state.health, W = state.withings, when = t => new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }), row = (n, x) => `<div><span>${n}</span><b style="max-width:62%">${x}</b></div>`, span = (a, b) => `${fdy(keyToNum(a))} to ${fdy(keyToNum(b))}`;
   const wk = W ? Object.keys(W.daily).sort() : [], days = [['weight', 'Weight'], ['bf', 'Body fat'], ['muscle', 'Muscle'], ['waterPct', 'Body water'], ['standHr', 'Standing HR'], ['vfi', 'Visceral fat'], ['rhr', 'Resting HR'], ['hrv', 'HRV'], ['sleep', 'Sleep'], ['vo2', 'VO₂ max']], hr = A.runs.filter(r => r.hr).length, hs = A.runs.filter(r => r.hs).length;
-  el.innerHTML = `<section class="block open"><button class="drop" id="drop">${IC.inbox}<b>Choose your exports</b><span class="note">Apple Health zip and Withings zip, together or one at a time. ${innerWidth >= 1000 ? 'You can also drop them anywhere.' : ''}</span></button><p class="note gap">Files are read on this device and never uploaded. Each import is merged with what’s already here. ${help('g-export')}</p></section>
+  el.innerHTML = `<section class="block open"><button class="drop" id="drop">${IC.inbox}<b>Choose your exports</b><span class="note">Apple Health zip and Withings zip, together or one at a time. ${innerWidth >= 1000 ? 'You can also drop them anywhere.' : ''}</span></button><p class="note gap">Your files stay on this device. Each import adds to what you already have. ${help('g-export')}</p></section>
     <div class="split2"><section class="block">${head('What’s imported', help('g-merge'))}<div class="pairs">${row('Apple Health', H ? H.demo ? 'Demo data' : `${when(H.importedAt)}<span class="off" style="display:block">${span(firstDay(H), lastDay(H))}, ${plural(H.workouts.length, 'workout')}${(H.imports || 1) > 1 ? `, ${H.imports} imports` : ''}</span>` : '<span class="off">Not yet</span>')}${row('Withings', W ? W.demo ? 'Demo data' : `${when(W.importedAt)}<span class="off" style="display:block">${span(wk[0], wk[wk.length - 1])}, ${plural(wk.length, 'weigh‑in day')}${W.unit === 'lb' ? ', converted from lb' : ''}${W.hydUnit ? `, hydration in ${W.hydUnit}` : ''}</span>` : '<span class="off">Not yet</span>')}</div>
       <label class="f gap">Use data from<input type="date" data-set="data.from" value="${S.data.from || ''}" max="${todayKey()}"></label><p class="note gap-s">Anything older stays stored but is ignored everywhere. Clear the date to use it all. What you enter yourself always counts. ${help('g-datafrom')}</p></section>
     <section class="block">${head('What’s in it')}${H || W ? `<div class="pairs">${days.map(([k, l]) => { const n = A[k].filter(isNum).length; return row(l, n ? `${plural(n, 'day')}${k === 'weight' && A.wSrc && A.wSrc.withings && A.wSrc.apple > 0 ? `<span class="off"> (${A.wSrc.withings} Withings, ${A.wSrc.apple} Apple)</span>` : k === 'vo2' && A.vo2Manual.size ? `<span class="off"> (${A.vo2Manual.size} by you)</span>` : k === 'rhr' && A.rhrSrc.coros ? `<span class="off"> (${A.rhrSrc.coros} estimated)</span>` : ''}` : '<span class="off">None</span>'); }).join('')}${row('Runs with heart rate', A.runs.length ? `${hr} of ${A.runs.length}${hs ? `<span class="off"> (${hs} from samples)</span>` : ''}` : '<span class="off">None</span>')}</div>` : '<p class="empty">Import an export to see which data types it holds.</p>'}</section></div>
@@ -2571,15 +2619,15 @@ function setRace(el) {
 }
 function setYou(el) {
   const S = state.settings, mx = A.observedMaxHR, num = (g, k, l, step = 1, ph = '') => `<label class="f">${l}<input type="number" inputmode="decimal" data-set="${g}.${k}" step="${step}" value="${S[g][k] ?? ''}" placeholder="${ph}"></label>`;
-  el.innerHTML = `<section class="block open">${head('Heart rate')}<div class="fields">${num('profile', 'hrMax', 'Max HR')}${num('profile', 'hrRest', 'Resting HR', 1, `${Math.round(A.hrRest)}, automatic`)}${num('profile', 'refHR', 'Compare pace at')}</div><p class="note gap">These set your training load and the fitness model. Without a measured max, 208 − 0.7 × age gives ${Math.round(208 - 0.7 * S.profile.age)}.${mx ? ` The highest in your workouts is about ${Math.round(mx)}.` : ''}</p>${mx > S.profile.hrMax ? `<button class="btn sm gap" data-act="use-max">Use ${Math.round(mx)} as max HR</button>` : ''}</section>
+  el.innerHTML = `<section class="block open">${head('Heart rate')}<div class="fields">${num('profile', 'hrMax', 'Max HR')}${num('profile', 'hrRest', 'Resting HR', 1, `${Math.round(A.hrRest)}, automatic`)}${num('profile', 'refHR', 'Compare pace at')}</div><p class="note gap">These set your training load and your fitness. Without a measured max, 208 − 0.7 × age gives ${Math.round(208 - 0.7 * S.profile.age)}.${mx ? ` The highest in your workouts is about ${Math.round(mx)}.` : ''}</p>${mx > S.profile.hrMax ? `<button class="btn sm gap" data-act="use-max">Use ${Math.round(mx)} as max HR</button>` : ''}</section>
     <section class="block">${head('Body')}<div class="fields">${num('profile', 'age', 'Age')}<label class="f">Sex<select data-set="profile.sex"><option value="male" ${S.profile.sex !== 'female' ? 'selected' : ''}>Male</option><option value="female" ${S.profile.sex === 'female' ? 'selected' : ''}>Female</option></select></label>${num('profile', 'height', 'Height, cm')}${num('profile', 'weight', 'Weight, kg', 0.1)}<label class="f">Weighed on<input type="date" data-set="profile.weightDate" value="${S.profile.weightDate || ''}" max="${todayKey()}"></label></div><p class="note gap">The weight here fills in for the days before your first weigh‑in. After that your scale takes over.</p></section>
     <section class="block">${head('Targets')}<div class="fields">${num('targets', 'sessionsMin', 'Sessions a week, from')}${num('targets', 'sessionsMax', 'to')}${num('targets', 'sleep', 'Sleep, hours', 0.25)}</div></section>
-    <section class="block">${head('How much weight matters', help('g-gamma'))}${seg('gamma', [[0.7, '0.7'], [0.85, '0.85'], [1, '1.0']], S.model.gamma, 'Gamma')}<p class="note gap">At 1.0, being 1% lighter makes you 1% faster at the same heart rate, as in lab studies. 0.7 assumes real‑world fat loss helps less.</p></section>`;
+    <section class="block">${head('How much weight matters', help('g-gamma'))}${seg('gamma', [[0.7, '0.7'], [0.85, '0.85'], [1, '1.0']], S.model.gamma, 'Gamma')}<p class="note gap">1.0 means that 1% less weight makes you 1% faster at the same heart rate. 0.7 is a more careful assumption.</p></section>`;
 }
 function setApp(el) {
   const S = state.settings;
   el.innerHTML = `<section class="block open">${head('Appearance')}${seg('theme-set', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], S.app.theme || 'light', 'Appearance')}<p class="note gap-s">Auto follows your phone or computer.</p><label class="f gap" style="max-width:420px">Name<input type="text" data-set="app.title" maxlength="40" value="${esc(S.app.title)}" placeholder="Road to Berlin"></label></section>
-    <section class="block">${head('Backup', help('g-backup'))}<p class="note">Everything lives in this browser, on this device. Save a backup every week or two, and use it to move between your phone and computer.</p><label class="switch gap"><input type="checkbox" id="bk-health" checked>Include imported health data</label><div class="gap" style="display:grid;gap:10px;max-width:420px"><button class="btn main wide" data-act="backup">Save a backup</button><button class="btn wide" data-act="restore">Restore from a backup</button></div></section>
+    <section class="block">${head('Backup', help('g-backup'))}<p class="note">All your data is on this device only. Save a backup once a month. You can also use it to move to another device.</p><label class="switch gap"><input type="checkbox" id="bk-health" checked>Include imported health data</label><div class="gap" style="display:grid;gap:10px;max-width:420px"><button class="btn main wide" data-act="backup">Save a backup</button><button class="btn wide" data-act="restore">Restore from a backup</button></div></section>
     <section class="block"><button class="btn danger" data-act="wipe">Erase everything</button></section>`;
 }
 
@@ -2735,7 +2783,7 @@ document.addEventListener('click', async e => {
   if (d.gamma) { state.settings.model.gamma = +d.gamma; persist('settings'); render(); toast(`Model refitted with γ = ${d.gamma}.`); return; }
   if (d.maxex) { state.maxEx = d.maxex; openMax(); return; }
   if (d.step) { const i = $('#mx-reps'); i.value = Math.max(1, (+i.value || 0) + +d.step); return; }
-  if (d.runmode) { const k = sheet.run, L = state.logs, off = a => a.filter(x => x !== k); L.fullRuns = off(L.fullRuns); L.exclRuns = off(L.exclRuns); if (d.runmode === 'full') L.fullRuns.push(k); if (d.runmode === 'out') L.exclRuns.push(k); persist('logs'); const y = scrollY; render(); scrollTo(0, y); openRun(k); toast({ auto: 'Back to automatic. Model refitted.', full: 'Counted fully. Model refitted.', out: 'Left out of the model. Still counts for km and load.' }[d.runmode]); return; }
+  if (d.runmode) { const k = sheet.run, L = state.logs, off = a => a.filter(x => x !== k); L.fullRuns = off(L.fullRuns); L.exclRuns = off(L.exclRuns); if (d.runmode === 'full') L.fullRuns.push(k); if (d.runmode === 'out') L.exclRuns.push(k); persist('logs'); const y = scrollY; render(); scrollTo(0, y); openRun(k); toast({ auto: 'Back to automatic. Model refitted.', full: 'Counted fully. Model refitted.', out: 'Left out. It still counts for your km and training load.' }[d.runmode]); return; }
   if (d.delVo2) { state.logs.vo2 = state.logs.vo2.filter(x => String(x.id) !== d.delVo2); persist('logs'); render(); toast('VO₂ max value deleted.'); return; }
   if (d.delBc) { state.logs.body = state.logs.body.filter(x => String(x.id) !== d.delBc); persist('logs'); render(); toast('Value deleted.'); return; }
   if (d.delLift) { const gone = state.logs.lifts.find(l => String(l.id) === d.delLift); if (!(await ask(`Delete ${gone.ex}, ${fdl(keyToNum(gone.date))}?`, 'Delete', true))) return; state.logs.lifts = state.logs.lifts.filter(l => l !== gone); persist('logs'); render(); toast('Set deleted.'); return; }
