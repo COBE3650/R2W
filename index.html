@@ -1490,10 +1490,12 @@ function recompMonths(A) {
     const w = recompWindow(A, ms - 1, Math.min(me, endN), rho); if (w) out.push({ ...w, month: m, partial: me > endN });
   }
   const n00 = (() => { for (let i = 0; i < A.N; i++) if (isNum(A.fatRaw[i]) && isNum(A.fatK.level[i]) && isNum(A.compK.level[i]) && isNum(A.trend[i])) return A.start + i; return endN; })();
-  const last28 = recompWindow(A, endN - 28, endN, rho), last70 = endN - 70 >= n00 ? recompWindow(A, endN - 70, endN, rho) : null, all = endN - n00 >= 21 ? recompWindow(A, n00, endN, rho) : null, wins = out.concat([last28, last70, all].filter(Boolean));
+  const last28 = recompWindow(A, endN - 28, endN, rho), all = endN - n00 >= 21 ? recompWindow(A, n00, endN, rho) : null, 
+    // 3, 6 and 12 months, or everything there is when the history is shorter (like the charts do)
+    spans = Object.fromEntries([90, 180, 365].map(d => [d, endN - d > n00 ? recompWindow(A, endN - d, endN, rho) || all : all])), wins = [...new Set(out.concat([last28, all, ...Object.values(spans)].filter(Boolean)))];
   const rc = wins.length ? changeErrorCorr(A, em, wins) : [];
   wins.forEach((w, k) => { w.rhoChange = rc[k]; const post = recompPosterior(w, rc[k]); w.post = post; w.p = quadrants(post.mF, post.sF, post.mM, post.sM, post.r); });
-  return { months: out, rho, last28, last70, all, label: A.compLabel };
+  return { months: out, rho, last28, spans, all, label: A.compLabel };
 }
 
 // Plain words for a window. "About the same": any change is too small to matter. "Unclear": it could still be a real change either way.
@@ -1776,7 +1778,7 @@ const GUIDE = [
     { id: 'g-muscle', t: 'Muscle, and what is only water', b: `<p>Withings doesn’t measure muscle. It takes everything that isn’t fat and calls 95% of it muscle, water included. So a day with less water looks like a day with less muscle.</p><p>The export also has your body water, and its share of your lean mass moves a little every day. The app uses that:</p><ul><li><b>Likely muscle</b> is what your muscle would be at your usual share of water. If you lose 1 kg of “muscle” and more than about 0.7 kg of it is water, the excess doesn’t count as muscle. The same goes for extra water, for example when you start taking creatine.</li><li>It needs 10 readings with body water. Until then you see the scale’s own number.</li><li>It’s an estimate from one measurement, not a scan. If the scale is off by the same amount every day, this can’t see it. How strong you are and your waist are good second opinions.</li></ul><p>All trends are smoothed with a 90% range. The weekly observations warn you when that whole range is below zero over 4 weeks.</p>` },
     { id: 'g-water', t: 'Body water and the hydration filter', b: `<p>Scales estimate body composition by passing a tiny current through you. Water conducts it, so when you’re dehydrated (after a long run, a hot day, alcohol) the scale overestimates body fat and underestimates muscle, and the reverse happens when you’re over‑hydrated.</p><ul><li>Body water % comes from the Withings export (“hydration”, converted to % of weight).</li><li>The dashboard compares each morning with your own normal (61‑day rolling median). Mornings more than 2.5 robust SDs away (at least 0.8 percentage points) are flagged.</li><li>On flagged mornings, the body fat and muscle readings are <b>set aside</b>, excluded from the fat, lean and muscle trends. The weight reading is still used.</li><li>Flagged mornings show as × on the body water and muscle/fat charts, and the weekly review notes them.</li></ul>` },
     { id: 'g-recomp', t: 'Body fat, muscle and recomposition', b: `
-      <p>Body, Composition shows what changed over 10 weeks, 4 weeks, this month or since you started. Longer periods are more certain, because real change adds up and noise doesn’t.</p>
+      <p>Body, Composition has two switches with 3 months, 6 months, 1 year or everything. The top one sets the period for body fat, muscle and the matrix, the one at Trends only the charts. If you have less data than the period, it uses everything since you started; the dates under Recomposition show which. Single months are in the table at the bottom.</p>
       <ul>
         <li><b>Body fat</b> as a share of your body at your usual water level. It can differ a few tenths from Withings, which doesn’t correct for water.</li>
         <li><b>Muscle</b> is the change in kg with water taken out (<a href="#" data-toc="g-muscle">how that works</a>). It covers everything that isn’t fat or bone, but organs and blood hardly change, so a real drop is mostly muscle. The ± holds the true change 9 times out of 10.</li>
@@ -1903,7 +1905,7 @@ const state = {
   health: null, withings: null, logs: readLogs(null), settings: mergeSettings(null), goals: {}, // filled by hydrate()
   tab: 'week', sub: { running: 'plan', body: 'composition', insights: 'split', settings: 'data' },
   weekOffset: startOffset(), planWs: null, planSel: null, range: 90, corrDays: 9999, raceD: null, corr: { x: 'sleep', y: 'hrv', lag: 0 }, detrend: true,
-  reco: 'rhr', recompSel: '10w', liftEx: null, maxEx: 'Pull-up', splitWin: 56, runsShown: 30, guideQuery: '', healthUnsaved: false
+  reco: 'rhr', recompSel: '90', liftEx: null, maxEx: 'Pull-up', splitWin: 56, runsShown: 30, guideQuery: '', healthUnsaved: false
 };
 const hydrate = () => { state.health = load(LS.health, null); state.withings = load(LS.withings, null); state.logs = readLogs(load(LS.logs, {})); state.settings = mergeSettings(load(LS.settings, null)); state.goals = load(LS.goals, {}) || {}; DIRTY = true; };
 let A = null, MODEL = null, MODEL_KEY = '', RECOMP = null, RECOMP_KEY = '', DIRTY = true, SEEN_DAY = '';
@@ -2428,12 +2430,12 @@ const bodyReco = el => switcher(el, ['rhr', 'stand', 'hrv', 'sleep'], 'reco');
 const OUT = [['recomp', 'Fat down, muscle up'], ['loseBoth', 'Both down'], ['gainBoth', 'Both up'], ['opposite', 'Fat up, muscle down']];
 // Composition: body fat and muscle change, the recomposition map, then weight, fat and muscle each with readings and trend.
 function bodyComp(el) {
-  const RC = getRecomp(), lab = RC.label || 'Muscle', lw = lab === 'Lean' ? 'lean mass' : 'muscle', cur = monthKey(A.end), lastMonth = RC.months.find(m => m.month === cur) || null;
-  const slots = [['10w', '10 weeks', RC.last70, 'Needs 10 weeks of weigh‑ins.'], ['4w', '4 weeks', RC.last28, 'Needs at least 6 readings in the last 4 weeks.'], ['mo', 'This month', lastMonth, 'Needs at least 2 weeks and 6 readings this month.'], ['all', 'Since start', RC.all, 'Needs at least 3 weeks of weigh‑ins.']], all = slots.filter(x => x[2]);
+  const RC = getRecomp(), lab = RC.label || 'Muscle', lw = lab === 'Lean' ? 'lean mass' : 'muscle';
+  const NEED = 'What changed in your body shows up here after about 3 weeks of regular weigh‑ins.', slots = [['90', '3m', RC.spans && RC.spans[90], NEED], ['180', '6m', RC.spans && RC.spans[180], NEED], ['365', '1y', RC.spans && RC.spans[365], NEED], ['9999', 'All', RC.all, NEED]], all = slots.filter(x => x[2]);
   if (!all.length) { const f = METRICS.fat.get(A.end), m = METRICS.muscle.get(A.end), w = METRICS.weight.get(A.end), row = (n, g, u) => `<div><dt>${n}</dt><dd>${g.v != null ? g.v + ' ' + u : '–'}<small>${g.note}</small></dd></div>`; el.innerHTML = `<section class="block open"><p class="empty" style="padding-top:0">What changed in your body shows up here after about 3 weeks of regular weigh‑ins.</p><dl class="pairs">${row('Weight', w, 'kg')}${row('Body fat', f, '%')}${row('Muscle', m, 'kg')}</dl></section>`; return; }
   if (!slots.some(a => a[0] === state.recompSel && a[2])) state.recompSel = all[0][0];
   const lim = Math.ceil(Math.max(1, ...all.map(([, , w]) => Math.max(Math.abs(w.post.mF) + 2.2 * w.post.sF, Math.abs(w.post.mM) + 2.2 * w.post.sM))) * 2) / 2, X = v => v / lim * 170;
-  el.innerHTML = `<section class="block open"><div>${seg('recomp', slots.map(([k, l]) => [k, l]), state.recompSel, 'Period', 'full')}</div><div id="rc-n"></div></section>
+  el.innerHTML = `<section class="block open">${head('Change', seg('recomp', slots.map(([k, l]) => [k, l]), state.recompSel, 'Period for body fat, muscle and recomposition'))}<div id="rc-n"></div></section>
     <section class="block" id="rc-b">${head('Recomposition', help('g-recomp'))}<p id="rc-t" class="muted"></p><div class="map" role="img" id="rc-m"><svg viewBox="-180 -180 360 360"><rect class="q" data-q="recomp" x="-178" y="-178" width="176" height="176" rx="18"/><rect class="q" data-q="gainBoth" x="2" y="-178" width="176" height="176" rx="18"/><rect class="q" data-q="loseBoth" x="-178" y="2" width="176" height="176" rx="18"/><rect class="q" data-q="opposite" x="2" y="2" width="176" height="176" rx="18"/><circle class="el" r="1"/><circle class="el in" r="1"/><circle class="pt" r="6"/>
       <text class="pc" x="-164" y="-140" data-p="recomp"></text><text x="-164" y="-122">fat down, ${lw} up</text><text class="pc" x="164" y="-140" text-anchor="end" data-p="gainBoth"></text><text x="164" y="-122" text-anchor="end">both up</text><text class="pc" x="-164" y="148" data-p="loseBoth"></text><text x="-164" y="166">both down</text><text class="pc" x="164" y="148" text-anchor="end" data-p="opposite"></text><text x="164" y="166" text-anchor="end">fat up, ${lw} down</text></svg></div></section>
     <section class="block" style="padding-bottom:0">${head('Trends', rangeSeg())}</section>
@@ -2450,7 +2452,7 @@ function bodyComp(el) {
     const q = w.post, a = q.sF ** 2, d = q.sM ** 2, b = -q.r * q.sF * q.sM, tr = (a + d) / 2, det = Math.sqrt(((a - d) / 2) ** 2 + b * b), l1 = Math.sqrt(tr + det), l2 = Math.sqrt(Math.max(1e-6, tr - det)), th = Math.atan2(b, tr + det - d) || 0, pos = `translate(${X(q.mF).toFixed(2)}px,${(-X(q.mM)).toFixed(2)}px)`;
     const E = el.querySelectorAll('.el'); [2.146, 1.177].forEach((s, i) => { E[i].style.transform = `${pos} rotate(${th.toFixed(4)}rad) scale(${X(l1 * s).toFixed(2)},${X(l2 * s).toFixed(2)})`; }); el.querySelector('.pt').style.transform = pos;
     const best = OUT.reduce((x, y) => w.p[y[0]] > w.p[x[0]] ? y : x)[0]; OUT.forEach(([o]) => { el.querySelector(`[data-p=${o}]`).textContent = Math.round(w.p[o] * 100) + '%'; el.querySelector(`[data-q=${o}]`).classList.toggle('win', o === best); });
-    $('#rc-m').setAttribute('aria-label', OUT.map(([o, l]) => `${l}: ${Math.round(w.p[o] * 100)}%`).join('. ')); $('#rc-t').textContent = recompWords(w, lab).text + '.';
+    $('#rc-m').setAttribute('aria-label', OUT.map(([o, l]) => `${l}: ${Math.round(w.p[o] * 100)}%`).join('. ')); $('#rc-t').textContent = `${recompWords(w, lab).text}. ${fd(w.n0 + 1)} to ${fd(w.n1)}.`;
     $('#rc-n').innerHTML = `<div class="pct"><div><span>Body fat</span><b>${f1(w.fat1)}<small>%</small></b><em>from ${f1(w.fat0)}%, ${sign(w.fat.d, 1)} kg</em></div><div><span>${lab === 'Lean' ? 'Lean mass' : 'Muscle'}</span><b>${sign(w.mus.d, 1)}<small>kg</small></b><em>${A.waterShare ? 'without water' : lab === 'Lean' ? 'everything but fat' : 'water included'}, ±${f1(1.645 * 1.15 * w.mus.sd)}</em></div></div>`; };
   show(state.recompSel); RC.show = show;
 }
